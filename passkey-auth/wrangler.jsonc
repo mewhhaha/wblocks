@@ -1,0 +1,60 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "block-passkey-auth",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-07-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "vars": {
+    "EXPECTED_ORIGIN": "https://app.example.com",
+    "RP_ID": "app.example.com",
+    "RP_NAME": "Example App"
+  },
+  "d1_databases": [
+    {
+      "binding": "PASSKEY_DB",
+      "database_name": "block-passkey-auth",
+      "database_id": "00000000-0000-0000-0000-000000000003",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "services": [
+    {
+      "binding": "IDENTITY",
+      "service": "block-identity"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "PASSKEY_LOGIN_RATE_LIMIT",
+      "namespace_id": "2001",
+      "simple": {
+        "limit": 20,
+        "period": 60
+      }
+    }
+  ],
+  "queues": {
+    "consumers": [
+      {
+        "queue": "block-auth-user-deleted",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 5
+      }
+    ]
+  },
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  }
+}

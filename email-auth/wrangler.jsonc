@@ -1,0 +1,65 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "block-email-auth",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-07-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "vars": {
+    "PUBLIC_ORIGIN": "https://app.example.com",
+    "EMAIL_CALLBACK_URL": "https://app.example.com/auth/callback",
+    "EMAIL_FROM_ADDRESS": "auth@example.com",
+    "EMAIL_FROM_NAME": "Example App"
+  },
+  "d1_databases": [
+    {
+      "binding": "EMAIL_DB",
+      "database_name": "block-email-auth",
+      "database_id": "00000000-0000-0000-0000-000000000002",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "services": [
+    {
+      "binding": "IDENTITY",
+      "service": "block-identity"
+    }
+  ],
+  "send_email": [
+    {
+      "name": "EMAIL",
+      "allowed_sender_addresses": ["auth@example.com"]
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "EMAIL_ADDRESS_RATE_LIMIT",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 3,
+        "period": 60
+      }
+    },
+    {
+      "name": "EMAIL_GLOBAL_RATE_LIMIT",
+      "namespace_id": "1002",
+      "simple": {
+        "limit": 100,
+        "period": 60
+      }
+    }
+  ],
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  }
+}

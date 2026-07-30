@@ -1,0 +1,16 @@
+{
+  "name": "@blocks/identity",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/worker.ts",
+    "./client": "./src/client.ts",
+    "./client-decoding": "./src/client-decoding.ts",
+    "./contracts": "./src/contracts.ts",
+    "./email": "./src/email.ts"
+  },
+  "dependencies": {
+    "@blocks/typeclasses": "workspace:*",
+    "@mewhhaha/typeclasses": "npm:@jsr/mewhhaha__typeclasses@0.7.3"
+  }
+}

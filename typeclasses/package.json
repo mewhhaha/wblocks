@@ -1,0 +1,16 @@
+{
+  "name": "@blocks/typeclasses",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./configuration": "./src/configuration.ts",
+    "./http": "./src/http.ts",
+    "./routing": "./src/routing.ts",
+    "./system": "./src/system.ts",
+    "./task": "./src/task.ts",
+    "./validation": "./src/validation.ts"
+  },
+  "dependencies": {
+    "@mewhhaha/typeclasses": "npm:@jsr/mewhhaha__typeclasses@0.7.3"
+  }
+}

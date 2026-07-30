@@ -1,0 +1,4 @@
+interface:
+  display_name: "Apply mewhhaha Typeclasses"
+  short_description: "Use typeclasses throughout block-auth"
+  default_prompt: "Use $apply-mewhhaha-typeclasses to implement this block-auth change with the repository functional architecture."
