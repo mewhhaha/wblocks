@@ -18,14 +18,14 @@ import { run_writer } from "@mewhhaha/typeclasses/writer";
 import {
   configuration_error,
   parse_https_origin,
-} from "@blocks/typeclasses/configuration";
-import { run_system_capabilities } from "@blocks/typeclasses/system";
+} from "typeclasses/configuration";
+import { run_system_capabilities } from "typeclasses/system";
 import {
   route_request_reader,
   run_router,
   select_route,
   type Router,
-} from "@blocks/typeclasses/routing";
+} from "typeclasses/routing";
 import type {
   AuthenticationResult,
   IssuedSession,

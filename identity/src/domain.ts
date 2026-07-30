@@ -1,7 +1,7 @@
 import {
   FieldValidation,
   type FieldIssue as ValidationFieldIssue,
-} from "@blocks/typeclasses/validation";
+} from "typeclasses/validation";
 import {
   type ValidationValue,
 } from "@mewhhaha/typeclasses/validation";

@@ -25,8 +25,8 @@ import {
   configuration_error,
   parse_https_origin,
   parse_non_empty,
-} from "@blocks/typeclasses/configuration";
-import { run_system_capabilities } from "@blocks/typeclasses/system";
+} from "typeclasses/configuration";
+import { run_system_capabilities } from "typeclasses/system";
 import type { UserDeletedEvent } from "@blocks/identity/contracts";
 import type { Principal } from "@blocks/identity/contracts";
 import {
@@ -35,7 +35,7 @@ import {
   select_route,
   type RouteFailure,
   type Router,
-} from "@blocks/typeclasses/routing";
+} from "typeclasses/routing";
 import {
   delete_passkey_program,
   delete_user_passkeys_program,

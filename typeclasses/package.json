@@ -1,5 +1,5 @@
 {
-  "name": "@blocks/typeclasses",
+  "name": "typeclasses",
   "private": true,
   "type": "module",
   "exports": {

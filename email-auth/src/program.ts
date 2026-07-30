@@ -1,6 +1,6 @@
 import { Program, type Uses } from "@mewhhaha/typeclasses/effects";
 import { fail, type Fails } from "@mewhhaha/typeclasses/except";
-import type { SystemCapability } from "@blocks/typeclasses/system";
+import type { SystemCapability } from "typeclasses/system";
 import { Just } from "@mewhhaha/typeclasses/maybe";
 import {
   complete_email_authentication,

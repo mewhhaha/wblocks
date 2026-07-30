@@ -92,7 +92,7 @@ membership, profile fields, or deletion of application-owned records.
 ## 1. Copy and install the Workers
 
 Copy `identity`, `email-auth`, `passkey-auth`, and `typeclasses` into the
-target workspace. The local `@blocks/typeclasses` package contains the
+target workspace. The local `typeclasses` package contains the
 shared Router, bounded HTTP parsing, system effects, deferred
 `Task`-to-`Maybe` boundary adapter, and applicative `Validation` patterns used
 by all three Workers. Keep their workspace dependencies and the pinned

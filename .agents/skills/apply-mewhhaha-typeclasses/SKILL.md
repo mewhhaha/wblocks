@@ -72,11 +72,11 @@ Use these seams when the touched behavior warrants them:
 
 - In `identity/src/domain.ts` and every `http.ts`, build field parsers that
   return the shared `FieldValidation` values from
-  `@blocks/typeclasses/validation`. Use `Applicative.lift` for passkey
+  `typeclasses/validation`. Use `Applicative.lift` for passkey
   ceremony identifiers, names, credential payloads, configuration fields,
   and other independent inputs.
 - Define HTTP routes with `static_route` and `dynamic_route` from
-  `@blocks/typeclasses/routing`. Keep path recognition pure with `Maybe`,
+  `typeclasses/routing`. Keep path recognition pure with `Maybe`,
   select a route with `Either`, and narrow raw outcomes with `Left.is`,
   `Right.is`, `Just.is`, or `Nothing.is`.
 - Make each Worker's `route_request` one request-level `Program`. Yield the
@@ -90,7 +90,7 @@ Use these seams when the touched behavior warrants them:
   workflow. Interpret once with `run_except` at the owning boundary.
 - Use `Maybe` for repository lookup absence inside a workflow. Keep `null` only
   at D1 and serialized contract boundaries. Use `from_nullable_task` from
-  `@blocks/typeclasses/task` when a deferred runtime operation resolves to
+  `typeclasses/task` when a deferred runtime operation resolves to
   a nullable value.
 - Use `Either` for a pure operation with one failure channel, including JSON
   decoding or converting a raw external result before it enters a program.
@@ -122,7 +122,7 @@ Use these seams when the touched behavior warrants them:
 - Exercise programs in tests with small in-memory interpreters, `run_except`,
   Reader values, and collected Writer output. Assert raw public results only
   after the program has been fully interpreted.
-- Add reusable pure composition patterns to `@blocks/typeclasses`.
+- Add reusable pure composition patterns to `typeclasses`.
   Shared cross-Worker capabilities such as Router also belong there. Add
   Worker-specific effects to the Worker that owns their interpreter.
 - Generate uniquely named Worker environments with `wrangler types`. Pass the

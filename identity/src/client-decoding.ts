@@ -3,7 +3,7 @@ import {
   Right,
   type EitherValue,
 } from "@mewhhaha/typeclasses/either";
-import { is_record } from "@blocks/typeclasses/http";
+import { is_record } from "typeclasses/http";
 import type { Principal } from "./contracts.ts";
 
 export type ClientDecodeFailure = readonly [

@@ -4,13 +4,13 @@ import {
   type RouteDefinition,
   type RouteFailure,
   type RouteRequest,
-} from "@blocks/typeclasses/routing";
+} from "typeclasses/routing";
 import {
   error_message,
   json_response,
   no_content,
   origin_matches,
-} from "@blocks/typeclasses/http";
+} from "typeclasses/http";
 import type {
   IdentityApiError,
   IdentityApiErrorCode,

@@ -52,7 +52,7 @@ const request = Applicative.lift(
 
 Use this in passkey request parsing and configuration parsing where fields are
 independent. Reuse `FieldValidation` from
-`@blocks/typeclasses/validation` so every Worker accumulates the same
+`typeclasses/validation` so every Worker accumulates the same
 field-issue type.
 
 ## Typed workflow failure
@@ -163,7 +163,7 @@ returning a Worker RPC value or serializing JSON.
 When the nullable value is produced asynchronously, use the shared adapter:
 
 ```ts
-import { from_nullable_task } from "@blocks/typeclasses/task";
+import { from_nullable_task } from "typeclasses/task";
 
 const passkey = from_nullable_task(
   () => runtime.find_passkey(passkey_id),
@@ -180,7 +180,7 @@ import {
   match_route,
   static_route,
   type RouteDefinition,
-} from "@blocks/typeclasses/routing";
+} from "typeclasses/routing";
 import { Left } from "@mewhhaha/typeclasses/either";
 
 type IdentityRoute = "current_session" | "logout";
@@ -216,7 +216,7 @@ import {
   run_router,
   select_route,
   type Router,
-} from "@blocks/typeclasses/routing";
+} from "typeclasses/routing";
 import { Effect, Program } from "@mewhhaha/typeclasses/effects";
 import { run_reader } from "@mewhhaha/typeclasses/reader";
 import { run_task } from "@mewhhaha/typeclasses/task";
@@ -445,7 +445,7 @@ family its own runtime contract and handler. Compose handlers at Worker and
 test entrypoints. Do not put domain branching in handlers.
 
 Clock, UUID, secure-byte, and SHA-256 operations are shared in
-`@blocks/typeclasses/system`; Worker-specific capability files must not
+`typeclasses/system`; Worker-specific capability files must not
 redeclare them.
 
 Use `Effect.ensuring` after other capability handlers when a resource must be

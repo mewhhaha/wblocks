@@ -12,8 +12,8 @@ import {
   random_token,
   sha256,
   type SystemRuntime,
-} from "@blocks/typeclasses/system";
-import { from_nullable_task } from "@blocks/typeclasses/task";
+} from "typeclasses/system";
+import { from_nullable_task } from "typeclasses/task";
 import type { UserDeletedEvent } from "./contracts.ts";
 import type {
   PendingUserEvent,

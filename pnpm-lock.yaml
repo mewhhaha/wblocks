@@ -32,7 +32,7 @@ importers:
       '@blocks/identity':
         specifier: workspace:*
         version: link:../identity
-      '@blocks/typeclasses':
+      'typeclasses':
         specifier: workspace:*
         version: link:../typeclasses
       '@mewhhaha/typeclasses':
@@ -41,7 +41,7 @@ importers:
 
   identity:
     dependencies:
-      '@blocks/typeclasses':
+      'typeclasses':
         specifier: workspace:*
         version: link:../typeclasses
       '@mewhhaha/typeclasses':
@@ -53,7 +53,7 @@ importers:
       '@blocks/identity':
         specifier: workspace:*
         version: link:../identity
-      '@blocks/typeclasses':
+      'typeclasses':
         specifier: workspace:*
         version: link:../typeclasses
       '@mewhhaha/typeclasses':

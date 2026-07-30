@@ -5,7 +5,7 @@ import { run_except } from "@mewhhaha/typeclasses/except";
 import { run_reader } from "@mewhhaha/typeclasses/reader";
 import { run_task } from "@mewhhaha/typeclasses/task";
 import { run_writer } from "@mewhhaha/typeclasses/writer";
-import { run_system_capabilities } from "@blocks/typeclasses/system";
+import { run_system_capabilities } from "typeclasses/system";
 import {
   type PasskeyRuntime,
   run_passkey_identity,

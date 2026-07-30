@@ -5,11 +5,11 @@ import {
   type RouteDefinition,
   type RouteFailure,
   type RouteRequest,
-} from "@blocks/typeclasses/routing";
+} from "typeclasses/routing";
 import {
   FieldValidation,
   type FieldIssue,
-} from "@blocks/typeclasses/validation";
+} from "typeclasses/validation";
 import {
   error_message,
   is_record,
@@ -17,7 +17,7 @@ import {
   no_content,
   origin_matches,
   read_bounded_json,
-} from "@blocks/typeclasses/http";
+} from "typeclasses/http";
 import { from_nullable, type MaybeValue } from "@mewhhaha/typeclasses/maybe";
 import { Applicative } from "@mewhhaha/typeclasses/typeclasses";
 import {
