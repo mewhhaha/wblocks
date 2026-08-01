@@ -1,6 +1,9 @@
 import { blake2b } from "@noble/hashes/blake2.js";
 import { Applicative } from "@mewhhaha/typeclasses/typeclasses";
-import type { ValidationValue } from "@mewhhaha/typeclasses/validation";
+import {
+  Invalid,
+  type ValidationValue,
+} from "@mewhhaha/typeclasses/validation";
 import { FieldValidation, type FieldIssue } from "typeclasses/validation";
 
 const nano_alphabet = "13456789abcdefghijkmnopqrstuwxyz";
@@ -114,7 +117,7 @@ export function parse_positive_raw_amount(
   const parsed = parse_raw_amount(field, value);
   const outcome = parsed.value();
 
-  if (outcome[0] === "invalid") {
+  if (Invalid.is(outcome)) {
     return parsed;
   }
 

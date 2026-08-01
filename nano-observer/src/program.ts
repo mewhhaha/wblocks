@@ -1,3 +1,4 @@
+import { Left } from "@mewhhaha/typeclasses/either";
 import { Program, type Uses } from "@mewhhaha/typeclasses/effects";
 import { fail, type Fails } from "@mewhhaha/typeclasses/except";
 import type {
@@ -108,7 +109,7 @@ export function observer_cycle_program() {
             observed_at,
           ).value();
 
-          if (decoded[0] === "Left") {
+          if (Left.is(decoded)) {
             return yield* fail<ObserverFailure>([
               "reconciliation_inconsistent",
               decoded[1].message,
