@@ -1,0 +1,57 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "blocks-nano-observer",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "vars": {
+    "NANO_RPC_URL": "https://nano-node.example.com/rpc",
+    "NANO_WEBSOCKET_URL": "wss://nano-node.example.com/websocket",
+    "NANO_NETWORK": "live"
+  },
+  "secrets_store_secrets": [
+    {
+      "binding": "NANO_API_KEY",
+      "store_id": "00000000-0000-0000-0000-000000000005",
+      "secret_name": "nano-api-key"
+    }
+  ],
+  "services": [
+    {
+      "binding": "NANO_RECEIPTS",
+      "service": "blocks-nano-receipts",
+      "entrypoint": "NanoReceiptsWorker"
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "NANO_CONFIRMATIONS",
+        "queue": "blocks-nano-confirmed-sends"
+      }
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "NANO_NODE_OBSERVER",
+        "class_name": "NanoNodeObserver"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["NanoNodeObserver"]
+    }
+  ],
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
+  "observability": {
+    "enabled": true,
+    "logs": { "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  }
+}

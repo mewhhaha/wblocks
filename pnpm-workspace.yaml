@@ -1,5 +1,8 @@
 packages:
   - typeclasses
+  - nano-protocol
+  - nano-receipts
+  - nano-observer
   - identity
   - email-auth
   - passkey-auth

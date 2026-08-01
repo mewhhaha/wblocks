@@ -2,6 +2,9 @@
   "files": [],
   "references": [
     { "path": "./typeclasses" },
+    { "path": "./nano-protocol" },
+    { "path": "./nano-receipts" },
+    { "path": "./nano-observer" },
     { "path": "./identity" },
     { "path": "./email-auth" },
     { "path": "./passkey-auth" },

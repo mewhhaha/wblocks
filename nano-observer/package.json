@@ -1,0 +1,15 @@
+{
+  "name": "@blocks/nano-observer",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/worker.ts",
+    "./contracts": "./src/contracts.ts"
+  },
+  "dependencies": {
+    "@mewhhaha/typeclasses": "npm:@jsr/mewhhaha__typeclasses@0.8.0",
+    "@blocks/nano-receipts": "workspace:*",
+    "nano-protocol": "workspace:*",
+    "typeclasses": "workspace:*"
+  }
+}

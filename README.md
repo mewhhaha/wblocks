@@ -1,6 +1,7 @@
 # wblocks: authentication building blocks for Cloudflare Workers
 
-This repository contains six Workers that can be copied into an application:
+This repository contains authentication and Nano payment Workers that can be
+copied into an application. The authentication deployments are:
 
 - `identity` owns the public session HTTP API and trusted verifier RPC.
 - `identity-email-issuer` creates sessions after email proof.
@@ -9,6 +10,18 @@ This repository contains six Workers that can be copied into an application:
 - `email-auth` proves control of an email address with a one-time sign-in link.
 - `passkey-auth` proves possession of a passkey for login or step-up
   authentication.
+
+The optional payment blocks are:
+
+- `nano-receipts`, a private D1-backed payment intent and receipt authority.
+- `nano-observer`, a scheduled Nano node observer that publishes confirmed
+  sends through a Queue.
+- `nano-protocol`, an unscoped shared package for Nano boundary decoding and
+  Queue contracts.
+
+See the [Nano payment consumer guide](nano-receipts/README.md) for resource
+setup, private RPC integration, intent lifecycle, reconciliation, and
+operational guidance.
 
 The four identity deployments share one D1 database, but expose separate RPC
 surfaces. Email and passkey authentication are peers. Neither owns users or

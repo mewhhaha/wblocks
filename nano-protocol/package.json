@@ -1,0 +1,13 @@
+{
+  "name": "nano-protocol",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mewhhaha/typeclasses": "npm:@jsr/mewhhaha__typeclasses@0.8.0",
+    "@noble/hashes": "2.2.0",
+    "typeclasses": "workspace:*"
+  }
+}
