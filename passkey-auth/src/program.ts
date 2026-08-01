@@ -108,6 +108,7 @@ export function verify_registration_program(input: {
       return yield* fail<PasskeyFailure>(["invalid"]);
     }
 
+    const [, passkey_name] = parsed_name;
     const timestamp = yield* now();
     const optional_ceremony = yield* consume_ceremony({
       id: input.ceremonyId,
@@ -122,9 +123,10 @@ export function verify_registration_program(input: {
       return yield* fail<PasskeyFailure>(["invalid"]);
     }
 
+    const [, ceremony_record] = ceremony;
     const optional_passkey = yield* verify_registration({
       response: input.response,
-      challenge: ceremony[1].challenge,
+      challenge: ceremony_record.challenge,
     });
     const passkey = optional_passkey.value();
 
@@ -132,10 +134,11 @@ export function verify_registration_program(input: {
       return yield* fail<PasskeyFailure>(["invalid"]);
     }
 
+    const [, verified_passkey] = passkey;
     const stored = yield* store_passkey({
       userId: principal.user.id,
-      name: parsed_name[1],
-      passkey: passkey[1],
+      name: passkey_name,
+      passkey: verified_passkey,
       now: timestamp,
     });
 
@@ -205,6 +208,7 @@ export function verify_login_program(input: {
       return yield* fail<PasskeyFailure>(["invalid"]);
     }
 
+    const [, ceremony_record] = ceremony;
     const optional_passkey = yield* find_passkey(input.response.id);
     const passkey = optional_passkey.value();
 
@@ -212,10 +216,11 @@ export function verify_login_program(input: {
       return yield* fail<PasskeyFailure>(["invalid"]);
     }
 
+    const [, stored_passkey] = passkey;
     const optional_verification = yield* verify_authentication({
       response: input.response,
-      challenge: ceremony[1].challenge,
-      passkey: passkey[1],
+      challenge: ceremony_record.challenge,
+      passkey: stored_passkey,
     });
     const verification = optional_verification.value();
 
@@ -223,12 +228,13 @@ export function verify_login_program(input: {
       return yield* fail<PasskeyFailure>(["invalid"]);
     }
 
+    const [, verified_authentication] = verification;
     const updated = yield* update_passkey_usage({
-      id: passkey[1].id,
-      previousCounter: passkey[1].counter,
-      counter: verification[1].counter,
-      deviceType: verification[1].deviceType,
-      backedUp: verification[1].backedUp,
+      id: stored_passkey.id,
+      previousCounter: stored_passkey.counter,
+      counter: verified_authentication.counter,
+      deviceType: verified_authentication.deviceType,
+      backedUp: verified_authentication.backedUp,
       now: timestamp,
     });
 
@@ -236,7 +242,7 @@ export function verify_login_program(input: {
       return yield* fail<PasskeyFailure>(["invalid"]);
     }
 
-    const issued = yield* complete_passkey_authentication(passkey[1].userId);
+    const issued = yield* complete_passkey_authentication(stored_passkey.userId);
 
     if (issued.status !== "issued") {
       return yield* fail<PasskeyFailure>(["invalid"]);
@@ -244,7 +250,7 @@ export function verify_login_program(input: {
 
     yield* passkeyAudit.tell(passkey_audit_output({
       type: "passkey.authentication_completed",
-      userId: passkey[1].userId,
+      userId: stored_passkey.userId,
     }));
     return {
       principal: issued.session.principal,
@@ -298,6 +304,7 @@ export function verify_step_up_program(input: {
       return yield* fail<PasskeyFailure>(["invalid"]);
     }
 
+    const [, ceremony_record] = ceremony;
     const optional_passkey = yield* find_passkey(input.response.id);
     const passkey = optional_passkey.value();
 
@@ -305,14 +312,16 @@ export function verify_step_up_program(input: {
       return yield* fail<PasskeyFailure>(["invalid"]);
     }
 
-    if (passkey[1].userId !== principal.user.id) {
+    const [, stored_passkey] = passkey;
+
+    if (stored_passkey.userId !== principal.user.id) {
       return yield* fail<PasskeyFailure>(["invalid"]);
     }
 
     const optional_verification = yield* verify_authentication({
       response: input.response,
-      challenge: ceremony[1].challenge,
-      passkey: passkey[1],
+      challenge: ceremony_record.challenge,
+      passkey: stored_passkey,
     });
     const verification = optional_verification.value();
 
@@ -320,12 +329,13 @@ export function verify_step_up_program(input: {
       return yield* fail<PasskeyFailure>(["invalid"]);
     }
 
+    const [, verified_authentication] = verification;
     const updated = yield* update_passkey_usage({
-      id: passkey[1].id,
-      previousCounter: passkey[1].counter,
-      counter: verification[1].counter,
-      deviceType: verification[1].deviceType,
-      backedUp: verification[1].backedUp,
+      id: stored_passkey.id,
+      previousCounter: stored_passkey.counter,
+      counter: verified_authentication.counter,
+      deviceType: verified_authentication.deviceType,
+      backedUp: verified_authentication.backedUp,
       now: timestamp,
     });
 
