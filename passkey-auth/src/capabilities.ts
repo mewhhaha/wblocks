@@ -1,7 +1,7 @@
 import {
   Effect,
+  has_tag,
   type Operation,
-  type TaggedOperation,
   type Uses,
 } from "@mewhhaha/typeclasses/effects";
 import {
@@ -520,41 +520,40 @@ export function run_passkey_identity<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
+  if (has_tag(effect[1], "passkey.identity.authenticate_session")) {
+    const input = effect[1][1] as AuthenticateSession[1];
+    return run_as_task(
+      effect,
+      () => runtime.authenticate_session(input.cookieHeader),
+      (program) => run_passkey_identity(program, runtime),
+    );
+  }
 
-  switch (operation) {
-    case "passkey.identity.authenticate_session": {
-      const [, input] = effect[1] as AuthenticateSession;
-      return run_as_task(
-        effect,
-        () => runtime.authenticate_session(input.cookieHeader),
-        (program) => run_passkey_identity(program, runtime),
-      );
-    }
-    case "passkey.identity.authenticate_recent_email": {
-      const [, input] = effect[1] as AuthenticateRecentEmail;
-      return run_as_task(
-        effect,
-        () => runtime.authenticate_recent_email(input.cookieHeader),
-        (program) => run_passkey_identity(program, runtime),
-      );
-    }
-    case "passkey.identity.complete_authentication": {
-      const [, input] = effect[1] as CompletePasskeyAuthentication;
-      return run_as_task(
-        effect,
-        () => runtime.complete_passkey_authentication(input.userId),
-        (program) => run_passkey_identity(program, runtime),
-      );
-    }
-    case "passkey.identity.complete_step_up": {
-      const [, input] = effect[1] as CompletePasskeyStepUp;
-      return run_as_task(
-        effect,
-        () => runtime.complete_passkey_step_up(input),
-        (program) => run_passkey_identity(program, runtime),
-      );
-    }
+  if (has_tag(effect[1], "passkey.identity.authenticate_recent_email")) {
+    const input = effect[1][1] as AuthenticateRecentEmail[1];
+    return run_as_task(
+      effect,
+      () => runtime.authenticate_recent_email(input.cookieHeader),
+      (program) => run_passkey_identity(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "passkey.identity.complete_authentication")) {
+    const input = effect[1][1] as CompletePasskeyAuthentication[1];
+    return run_as_task(
+      effect,
+      () => runtime.complete_passkey_authentication(input.userId),
+      (program) => run_passkey_identity(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "passkey.identity.complete_step_up")) {
+    const input = effect[1][1] as CompletePasskeyStepUp[1];
+    return run_as_task(
+      effect,
+      () => runtime.complete_passkey_step_up(input),
+      (program) => run_passkey_identity(program, runtime),
+    );
   }
 
   return Effect.suspend(
@@ -577,29 +576,25 @@ export function run_passkey_rate_limit<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
+  if (has_tag(effect[1], "passkey.rate_limit.login_options_edge")) {
+    const input = effect[1][1] as LimitLoginOptionsEdge[1];
+    return run_as_task(
+      effect,
+      () => runtime.limit_login_options_edge(input.clientKey),
+      (program) => run_passkey_rate_limit(program, runtime),
+    );
+  }
 
-  switch (operation) {
-    case "passkey.rate_limit.login_options_edge": {
-      const [, input] = effect[1] as LimitLoginOptionsEdge;
-      return run_as_task(
-        effect,
-        () => runtime.limit_login_options_edge(input.clientKey),
-        (program) => run_passkey_rate_limit(program, runtime),
-      );
-    }
-    case "passkey.rate_limit.login_options_authoritative": {
-      const [, input] = effect[1] as LimitLoginOptionsAuthoritative;
-      return run_as_task(
-        effect,
-        () =>
-          runtime.limit_login_options_authoritative(
-            input.now,
-            input.globalLimit,
-          ),
-        (program) => run_passkey_rate_limit(program, runtime),
-      );
-    }
+  if (has_tag(effect[1], "passkey.rate_limit.login_options_authoritative")) {
+    const input = effect[1][1] as LimitLoginOptionsAuthoritative[1];
+    return run_as_task(
+      effect,
+      () => runtime.limit_login_options_authoritative(
+        input.now,
+        input.globalLimit,
+      ),
+      (program) => run_passkey_rate_limit(program, runtime),
+    );
   }
 
   return Effect.suspend(
@@ -632,102 +627,107 @@ export function run_passkey_repository<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
+  if (has_tag(effect[1], "passkey.repository.get_or_create_user_handle")) {
+    const input = effect[1][1] as GetOrCreateUserHandle[1];
+    return run_as_task(
+      effect,
+      () => runtime.get_or_create_user_handle(
+        input.userId,
+        input.proposedHandle,
+        input.now,
+      ),
+      (program) => run_passkey_repository(program, runtime),
+    );
+  }
 
-  switch (operation) {
-    case "passkey.repository.get_or_create_user_handle": {
-      const [, input] = effect[1] as GetOrCreateUserHandle;
-      return run_as_task(
-        effect,
-        () =>
-          runtime.get_or_create_user_handle(
-            input.userId,
-            input.proposedHandle,
-            input.now,
-          ),
-        (program) => run_passkey_repository(program, runtime),
-      );
-    }
-    case "passkey.repository.list_passkeys": {
-      const [, input] = effect[1] as ListPasskeys;
-      return run_as_task(
-        effect,
-        () => runtime.list_passkeys(input.userId),
-        (program) => run_passkey_repository(program, runtime),
-      );
-    }
-    case "passkey.repository.find_passkey": {
-      const [, input] = effect[1] as FindPasskey;
-      return run_nullable_as_task(
-        effect,
-        () => runtime.find_passkey(input.id),
-        (program) => run_passkey_repository(program, runtime),
-      );
-    }
-    case "passkey.repository.store_passkey": {
-      const [, input] = effect[1] as StorePasskey;
-      return run_as_task(
-        effect,
-        () => runtime.store_passkey(input),
-        (program) => run_passkey_repository(program, runtime),
-      );
-    }
-    case "passkey.repository.update_usage": {
-      const [, input] = effect[1] as UpdatePasskeyUsage;
-      return run_as_task(
-        effect,
-        () => runtime.update_passkey_usage(input),
-        (program) => run_passkey_repository(program, runtime),
-      );
-    }
-    case "passkey.repository.rename_passkey": {
-      const [, input] = effect[1] as RenamePasskey;
-      return run_as_task(
-        effect,
-        () => runtime.rename_passkey(input.id, input.userId, input.name),
-        (program) => run_passkey_repository(program, runtime),
-      );
-    }
-    case "passkey.repository.delete_passkey": {
-      const [, input] = effect[1] as DeletePasskey;
-      return run_as_task(
-        effect,
-        () => runtime.delete_passkey(input.id, input.userId),
-        (program) => run_passkey_repository(program, runtime),
-      );
-    }
-    case "passkey.repository.store_ceremony": {
-      const [, input] = effect[1] as StoreCeremony;
-      return run_as_task(
-        effect,
-        () => runtime.store_ceremony(input),
-        (program) => run_passkey_repository(program, runtime),
-      );
-    }
-    case "passkey.repository.consume_ceremony": {
-      const [, input] = effect[1] as ConsumeCeremony;
-      return run_nullable_as_task(
-        effect,
-        () => runtime.consume_ceremony(input),
-        (program) => run_passkey_repository(program, runtime),
-      );
-    }
-    case "passkey.repository.delete_user_passkeys": {
-      const [, input] = effect[1] as DeleteUserPasskeys;
-      return run_as_task(
-        effect,
-        () => runtime.delete_user_passkeys(input.userId),
-        (program) => run_passkey_repository(program, runtime),
-      );
-    }
-    case "passkey.repository.purge_expired": {
-      const [, input] = effect[1] as PurgeExpired;
-      return run_as_task(
-        effect,
-        () => runtime.purge_expired(input.now),
-        (program) => run_passkey_repository(program, runtime),
-      );
-    }
+  if (has_tag(effect[1], "passkey.repository.list_passkeys")) {
+    const input = effect[1][1] as ListPasskeys[1];
+    return run_as_task(
+      effect,
+      () => runtime.list_passkeys(input.userId),
+      (program) => run_passkey_repository(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "passkey.repository.find_passkey")) {
+    const input = effect[1][1] as FindPasskey[1];
+    return run_nullable_as_task(
+      effect,
+      () => runtime.find_passkey(input.id),
+      (program) => run_passkey_repository(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "passkey.repository.store_passkey")) {
+    const input = effect[1][1] as StorePasskey[1];
+    return run_as_task(
+      effect,
+      () => runtime.store_passkey(input),
+      (program) => run_passkey_repository(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "passkey.repository.update_usage")) {
+    const input = effect[1][1] as UpdatePasskeyUsage[1];
+    return run_as_task(
+      effect,
+      () => runtime.update_passkey_usage(input),
+      (program) => run_passkey_repository(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "passkey.repository.rename_passkey")) {
+    const input = effect[1][1] as RenamePasskey[1];
+    return run_as_task(
+      effect,
+      () => runtime.rename_passkey(input.id, input.userId, input.name),
+      (program) => run_passkey_repository(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "passkey.repository.delete_passkey")) {
+    const input = effect[1][1] as DeletePasskey[1];
+    return run_as_task(
+      effect,
+      () => runtime.delete_passkey(input.id, input.userId),
+      (program) => run_passkey_repository(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "passkey.repository.store_ceremony")) {
+    const input = effect[1][1] as StoreCeremony[1];
+    return run_as_task(
+      effect,
+      () => runtime.store_ceremony(input),
+      (program) => run_passkey_repository(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "passkey.repository.consume_ceremony")) {
+    const input = effect[1][1] as ConsumeCeremony[1];
+    return run_nullable_as_task(
+      effect,
+      () => runtime.consume_ceremony(input),
+      (program) => run_passkey_repository(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "passkey.repository.delete_user_passkeys")) {
+    const input = effect[1][1] as DeleteUserPasskeys[1];
+    return run_as_task(
+      effect,
+      () => runtime.delete_user_passkeys(input.userId),
+      (program) => run_passkey_repository(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "passkey.repository.purge_expired")) {
+    const input = effect[1][1] as PurgeExpired[1];
+    return run_as_task(
+      effect,
+      () => runtime.purge_expired(input.now),
+      (program) => run_passkey_repository(program, runtime),
+    );
   }
 
   return Effect.suspend(
@@ -753,43 +753,42 @@ export function run_passkey_webauthn<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
+  if (has_tag(effect[1], "passkey.webauthn.generate_registration_options")) {
+    const input = effect[1][1] as GenerateRegistrationOptions[1];
+    return run_as_task(
+      effect,
+      () => runtime.generate_registration_options(input),
+      (program) => run_passkey_webauthn(program, runtime),
+    );
+  }
 
-  switch (operation) {
-    case "passkey.webauthn.generate_registration_options": {
-      const [, input] = effect[1] as GenerateRegistrationOptions;
-      return run_as_task(
-        effect,
-        () => runtime.generate_registration_options(input),
-        (program) => run_passkey_webauthn(program, runtime),
-      );
-    }
-    case "passkey.webauthn.verify_registration": {
-      const [, input] = effect[1] as VerifyRegistration;
-      return run_nullable_as_task(
-        effect,
-        () => runtime.verify_registration(input),
-        (program) => run_passkey_webauthn(program, runtime),
-      );
-    }
-    case "passkey.webauthn.generate_authentication_options": {
-      const [, input] = effect[1] as GenerateAuthenticationOptions;
-      return run_as_task(
-        effect,
-        () => runtime.generate_authentication_options(
-          to_nullable(input.passkeys),
-        ),
-        (program) => run_passkey_webauthn(program, runtime),
-      );
-    }
-    case "passkey.webauthn.verify_authentication": {
-      const [, input] = effect[1] as VerifyAuthentication;
-      return run_nullable_as_task(
-        effect,
-        () => runtime.verify_authentication(input),
-        (program) => run_passkey_webauthn(program, runtime),
-      );
-    }
+  if (has_tag(effect[1], "passkey.webauthn.verify_registration")) {
+    const input = effect[1][1] as VerifyRegistration[1];
+    return run_nullable_as_task(
+      effect,
+      () => runtime.verify_registration(input),
+      (program) => run_passkey_webauthn(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "passkey.webauthn.generate_authentication_options")) {
+    const input = effect[1][1] as GenerateAuthenticationOptions[1];
+    return run_as_task(
+      effect,
+      () => runtime.generate_authentication_options(
+        to_nullable(input.passkeys),
+      ),
+      (program) => run_passkey_webauthn(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "passkey.webauthn.verify_authentication")) {
+    const input = effect[1][1] as VerifyAuthentication[1];
+    return run_nullable_as_task(
+      effect,
+      () => runtime.verify_authentication(input),
+      (program) => run_passkey_webauthn(program, runtime),
+    );
   }
 
   return Effect.suspend(
