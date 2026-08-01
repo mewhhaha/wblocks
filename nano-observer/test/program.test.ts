@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ConfirmedNanoSend } from "nano-protocol";
 import type { ObserverRuntime } from "../src/capabilities.ts";
 import {
+  decode_block_observations,
   decode_receivable_sends,
   decode_websocket_confirmation,
 } from "../src/domain.ts";
@@ -104,6 +105,51 @@ describe("Nano reconciliation decoding", () => {
       expect(decoded[1].message).toContain(".source");
       expect(decoded[1].message).toContain("invalid_destination");
       expect(decoded[1].message).toContain(".amount");
+    }
+  });
+
+  it("normalizes a confirmed block observation", () => {
+    const decoded = decode_block_observations({
+      blocks: {
+        [block_hash.toLowerCase()]: {
+          confirmed: "true",
+          subtype: "send",
+          local_timestamp: "1",
+        },
+      },
+    }).value();
+
+    expect(Left.is(decoded)).toBe(false);
+
+    if (!Left.is(decoded)) {
+      const [, observations] = decoded;
+      expect(observations.get(block_hash)).toEqual({
+        blockHash: block_hash,
+        confirmed: true,
+        subtype: "send",
+        localTimestamp: new Date(1_000).toISOString(),
+      });
+    }
+  });
+
+  it("accumulates invalid confirmation, subtype, and timestamp fields", () => {
+    const decoded = decode_block_observations({
+      blocks: {
+        [block_hash]: {
+          confirmed: "unknown",
+          subtype: "",
+          local_timestamp: "yesterday",
+        },
+      },
+    }).value();
+
+    expect(Left.is(decoded)).toBe(true);
+
+    if (Left.is(decoded)) {
+      const [, failure] = decoded;
+      expect(failure.message).toContain(".confirmed");
+      expect(failure.message).toContain(".subtype");
+      expect(failure.message).toContain(".local_timestamp");
     }
   });
 });
