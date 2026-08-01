@@ -104,13 +104,14 @@ export function verify_email_code_program(code: string) {
       return yield* fail<EmailFailure>(["invalid_code"]);
     }
 
+    const [, consumed_link] = magic_link;
     yield* consume_other_magic_links(
-      magic_link[1].email,
-      magic_link[1].id,
+      consumed_link.email,
+      consumed_link.id,
       timestamp,
     );
 
-    const issued = yield* complete_email_authentication(magic_link[1].email);
+    const issued = yield* complete_email_authentication(consumed_link.email);
 
     if (issued.status !== "issued") {
       return yield* fail<EmailFailure>(["user_unavailable"]);
