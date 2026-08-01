@@ -211,7 +211,28 @@ export class NanoNodeObserver extends DurableObject<NanoObserverEnv> {
 
   private attach_socket(socket: WebSocket, accounts: readonly string[]): void {
     socket.addEventListener("message", (event) => {
-      this.ctx.waitUntil(this.receive_socket_message(socket, accounts, event));
+      this.ctx.waitUntil(
+        this.receive_socket_message(socket, accounts, event).catch(async (error) => {
+          if (!this.clear_socket(socket)) {
+            return;
+          }
+
+          const message = error_message(error);
+          this.ctx.storage.sql.exec(
+            "UPDATE observer_state SET last_error = ? WHERE singleton = 1",
+            message,
+          );
+          console.error(JSON.stringify({
+            message: "Nano observer WebSocket message failed",
+            error: message,
+          }));
+          socket.close(1011, "message handling failed");
+          this.reconnect_attempts += 1;
+          await this.ctx.storage.setAlarm(
+            Date.now() + reconnect_delay_ms(this.reconnect_attempts),
+          );
+        }),
+      );
     });
     socket.addEventListener("close", () => {
       if (!this.clear_socket(socket)) {
