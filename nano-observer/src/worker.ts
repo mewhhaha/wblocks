@@ -1,6 +1,9 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { Left } from "@mewhhaha/typeclasses/either";
-import type { ConfirmedNanoSend } from "nano-protocol";
+import type {
+  ConfirmedNanoSend,
+  NanoNetwork,
+} from "nano-protocol";
 import type { ObserverHealth } from "./contracts.ts";
 import { decode_websocket_confirmation } from "./domain.ts";
 import { run_observer_program } from "./execution.ts";
@@ -26,7 +29,7 @@ type ObserverStateRow = {
   last_cycle_at: string | null;
   last_confirmation_at: string | null;
   last_error: string | null;
-  node_network: string | null;
+  node_network: NanoNetwork | null;
 };
 
 export default class NanoObserverWorker extends WorkerEntrypoint<NanoObserverEnv> {
