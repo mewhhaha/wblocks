@@ -1,6 +1,5 @@
 import type { EmailRuntime } from "./capabilities.ts";
 import type { MagicLinkRecord } from "./domain.ts";
-import { error_message } from "./http.ts";
 
 type MagicLinkRow = {
   id: string;
@@ -43,7 +42,32 @@ export function create_email_runtime(env: EmailEnv): EmailRuntime {
         .then((result) => result.success);
     },
 
-    async send_magic_link(email, url) {
+    async limit_email_authoritative(
+      emailHash,
+      timestamp,
+      addressLimit,
+      globalLimit,
+    ) {
+      const minute = Math.floor(timestamp / 60_000);
+      const limiter = env.EMAIL_RATE_LIMITER.getByName(String(minute));
+      return await limiter.check_email_limit(
+        emailHash,
+        addressLimit,
+        globalLimit,
+      );
+    },
+
+    async send_magic_link(email, url, expiresInMs) {
+      const expires_in_minutes = Math.ceil(expiresInMs / 60_000);
+      let expiration_unit = "minutes";
+
+      if (expires_in_minutes === 1) {
+        expiration_unit = "minute";
+      }
+
+      const expiration = `${expires_in_minutes} ${expiration_unit}`;
+      const text = `Use this link to sign in:\n\n${url}\n\nThis link expires in ${expiration} and can only be used once.`;
+
       try {
         await env.EMAIL.send({
           from: {
@@ -52,16 +76,30 @@ export function create_email_runtime(env: EmailEnv): EmailRuntime {
           },
           to: email,
           subject: "Sign in to your account",
-          text: `Use this link to sign in:\n\n${url}\n\nThis link expires in 10 minutes and can only be used once.`,
-          html: `<p>Use this link to sign in:</p><p><a href="${url.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}">Sign in</a></p><p>This link expires in 10 minutes and can only be used once.</p>`,
+          text,
+          html: `<p>Use this link to sign in:</p><p><a href="${url.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}">Sign in</a></p><p>This link expires in ${expiration} and can only be used once.</p>`,
         });
+        const callback = new URL(url);
+
+        if (
+          callback.protocol === "http:" &&
+          callback.hostname === "localhost"
+        ) {
+          console.log(JSON.stringify({
+            type: "email.debug_message",
+            to: email,
+            subject: "Sign in to your account",
+            text,
+          }));
+        }
+
         return ["sent"];
       } catch (error) {
-        console.error({
+        console.error(JSON.stringify({
           message: "authentication email delivery failed",
-          error: error_message(error),
-        });
-        return ["failed", { message: error_message(error) }];
+          error: error_name(error),
+        }));
+        return ["failed"];
       }
     },
 
@@ -118,9 +156,19 @@ export function create_email_runtime(env: EmailEnv): EmailRuntime {
     },
 
     async complete_email_authentication(email) {
-      return await env.IDENTITY.complete_email_authentication(email);
+      return await env.IDENTITY_EMAIL_ISSUER.complete_email_authentication(
+        email,
+      );
     },
   };
+}
+
+function error_name(error: unknown): string {
+  if (error instanceof Error) {
+    return error.name;
+  }
+
+  return typeof error;
 }
 
 function magic_link_record(row: MagicLinkRow): MagicLinkRecord {

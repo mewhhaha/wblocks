@@ -1,30 +1,41 @@
 {
-  "name": "blocks",
+  "name": "wblocks",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.33.2",
   "scripts": {
-    "build": "pnpm build:identity && pnpm build:email-auth && pnpm build:passkey-auth",
+    "build": "pnpm build:identity && pnpm build:identity-email-issuer && pnpm build:identity-passkey-issuer && pnpm build:identity-admin && pnpm build:email-auth && pnpm build:passkey-auth && pnpm build:example",
     "build:identity": "wrangler deploy --dry-run --config identity/wrangler.jsonc --outdir dist/identity",
+    "build:identity-email-issuer": "wrangler deploy --dry-run --config identity/email-issuer.wrangler.jsonc --outdir dist/identity-email-issuer",
+    "build:identity-passkey-issuer": "wrangler deploy --dry-run --config identity/passkey-issuer.wrangler.jsonc --outdir dist/identity-passkey-issuer",
+    "build:identity-admin": "wrangler deploy --dry-run --config identity/admin.wrangler.jsonc --outdir dist/identity-admin",
     "build:email-auth": "wrangler deploy --dry-run --config email-auth/wrangler.jsonc --outdir dist/email-auth",
     "build:passkey-auth": "wrangler deploy --dry-run --config passkey-auth/wrangler.jsonc --outdir dist/passkey-auth",
+    "build:example": "pnpm --filter @blocks/example-react build",
     "check": "pnpm types:check && pnpm typecheck && pnpm test",
-    "test": "pnpm test:unit && pnpm test:workers",
+    "test": "pnpm test:unit && pnpm test:workers && pnpm test:harness",
+    "test:harness": "vitest run --config vitest.harness.config.ts",
     "test:unit": "vitest run",
     "test:workers": "vitest run --config vitest.workers.config.ts",
     "typecheck": "tsc --build",
-    "types": "pnpm types:identity && pnpm types:email-auth && pnpm types:passkey-auth",
-    "types:check": "pnpm types:identity --check && pnpm types:email-auth --check && pnpm types:passkey-auth --check",
+    "types": "pnpm types:identity && pnpm types:identity-email-issuer && pnpm types:identity-passkey-issuer && pnpm types:identity-admin && pnpm types:email-auth && pnpm types:passkey-auth && pnpm types:test-email && pnpm types:example",
+    "types:check": "pnpm types:identity --check && pnpm types:identity-email-issuer --check && pnpm types:identity-passkey-issuer --check && pnpm types:identity-admin --check && pnpm types:email-auth --check && pnpm types:passkey-auth --check && pnpm types:test-email --check && pnpm types:example --check",
     "types:identity": "wrangler types --config identity/wrangler.jsonc --env-interface IdentityEnv identity/worker-configuration.d.ts",
-    "types:email-auth": "wrangler types --config email-auth/wrangler.jsonc --config identity/wrangler.jsonc --env-interface EmailEnv email-auth/worker-configuration.d.ts",
-    "types:passkey-auth": "wrangler types --config passkey-auth/wrangler.jsonc --config identity/wrangler.jsonc --env-interface PasskeyEnv passkey-auth/worker-configuration.d.ts"
+    "types:identity-email-issuer": "wrangler types --config identity/email-issuer.wrangler.jsonc --env-interface IdentityEmailIssuerEnv identity/email-issuer-configuration.d.ts",
+    "types:identity-passkey-issuer": "wrangler types --config identity/passkey-issuer.wrangler.jsonc --env-interface IdentityPasskeyIssuerEnv identity/passkey-issuer-configuration.d.ts",
+    "types:identity-admin": "wrangler types --config identity/admin.wrangler.jsonc --env-interface IdentityAdminEnv identity/admin-configuration.d.ts",
+    "types:email-auth": "wrangler types --config email-auth/wrangler.jsonc --config identity/email-issuer.wrangler.jsonc --env-interface EmailEnv email-auth/worker-configuration.d.ts",
+    "types:passkey-auth": "wrangler types --config passkey-auth/wrangler.jsonc --config identity/wrangler.jsonc --config identity/passkey-issuer.wrangler.jsonc --env-interface PasskeyEnv passkey-auth/worker-configuration.d.ts",
+    "types:test-email": "wrangler types --config test-support/email/wrangler.jsonc --env-interface MockEmailEnv test-support/email/worker-configuration.d.ts",
+    "types:example": "wrangler types --config examples/react-app/wrangler.jsonc --config identity/wrangler.jsonc --config email-auth/wrangler.jsonc --config passkey-auth/wrangler.jsonc --env-interface ExampleEnv examples/react-app/worker-configuration.d.ts",
+    "dev:example": "pnpm --filter @blocks/example-react dev"
   },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "0.19.0",
-    "@cloudflare/workers-types": "5.20260730.1",
+    "@cloudflare/vitest-pool-workers": "0.19.1",
+    "@cloudflare/workers-types": "5.20260731.1",
     "@types/node": "26.1.2",
     "typescript": "7.0.2",
     "vitest": "4.1.10",
-    "wrangler": "4.115.0"
+    "wrangler": "4.116.0"
   }
 }

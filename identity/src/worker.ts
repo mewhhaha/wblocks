@@ -1,9 +1,6 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { ArrayT } from "@mewhhaha/typeclasses/array";
-import {
-  Left,
-  type Either,
-} from "@mewhhaha/typeclasses/either";
+import { Left } from "@mewhhaha/typeclasses/either";
 import {
   Effect,
   Program,
@@ -17,7 +14,7 @@ import { run_task } from "@mewhhaha/typeclasses/task";
 import { run_writer } from "@mewhhaha/typeclasses/writer";
 import {
   configuration_error,
-  parse_https_origin,
+  parse_application_origin,
 } from "typeclasses/configuration";
 import { run_system_capabilities } from "typeclasses/system";
 import {
@@ -26,13 +23,7 @@ import {
   select_route,
   type Router,
 } from "typeclasses/routing";
-import type {
-  AuthenticationResult,
-  IssuedSession,
-  Principal,
-  SessionIssueResult,
-  UserLifecycleResult,
-} from "./contracts.ts";
+import type { AuthenticationResult } from "./contracts.ts";
 import type { IdentityConfig } from "./domain.ts";
 import {
   error_message,
@@ -49,13 +40,7 @@ import {
   authenticate_recent_method_program,
   authenticate_session_program,
   cleared_session_cookie,
-  complete_email_authentication_program,
-  complete_passkey_authentication_program,
-  complete_passkey_step_up_program,
   delete_current_user_program,
-  delete_user_by_id_program,
-  disable_user_program,
-  enable_user_program,
   type IdentityFailure,
   logout_program,
   revoke_all_sessions_program,
@@ -80,6 +65,10 @@ import {
   run_identity_users,
 } from "./capabilities.ts";
 import { create_identity_runtime } from "./runtime.ts";
+import {
+  authentication_result,
+  emit_identity_audit,
+} from "./rpc.ts";
 
 type IdentityRequestRequirements =
   | WithoutFails<IdentityRequirements>
@@ -94,7 +83,10 @@ export default class IdentityWorker extends WorkerEntrypoint<IdentityEnv> {
     try {
       return await run_identity_request(
         route_request(request, identity_config(this.env)),
-        create_identity_runtime(this.env),
+        create_identity_runtime(
+          this.env.IDENTITY_DB,
+          this.env.USER_DELETED_EVENTS,
+        ),
         {
           method: request.method,
           path: url.pathname,
@@ -113,37 +105,6 @@ export default class IdentityWorker extends WorkerEntrypoint<IdentityEnv> {
 
   override async scheduled(): Promise<void> {
     await execute(scheduled_maintenance_program(), this.env);
-  }
-
-  async complete_email_authentication(
-    email: string,
-  ): Promise<SessionIssueResult> {
-    const execution = await execute(
-      complete_email_authentication_program(email),
-      this.env,
-    );
-    return session_issue_result(execution.outcome);
-  }
-
-  async complete_passkey_authentication(
-    user_id: string,
-  ): Promise<SessionIssueResult> {
-    const execution = await execute(
-      complete_passkey_authentication_program(user_id),
-      this.env,
-    );
-    return session_issue_result(execution.outcome);
-  }
-
-  async complete_passkey_step_up(input: {
-    readonly userId: string;
-    readonly sessionId: string;
-  }): Promise<SessionIssueResult> {
-    const execution = await execute(
-      complete_passkey_step_up_program(input),
-      this.env,
-    );
-    return session_issue_result(execution.outcome);
   }
 
   async authenticate_session(
@@ -174,24 +135,6 @@ export default class IdentityWorker extends WorkerEntrypoint<IdentityEnv> {
       this.env,
     );
     return authentication_result(execution.outcome);
-  }
-
-  async disable_user(user_id: string): Promise<UserLifecycleResult> {
-    const execution = await execute(disable_user_program(user_id), this.env);
-    return user_lifecycle_result(execution.outcome);
-  }
-
-  async enable_user(user_id: string): Promise<UserLifecycleResult> {
-    const execution = await execute(enable_user_program(user_id), this.env);
-    return user_lifecycle_result(execution.outcome);
-  }
-
-  async delete_user(user_id: string): Promise<UserLifecycleResult> {
-    const execution = await execute(
-      delete_user_by_id_program(user_id),
-      this.env,
-    );
-    return user_lifecycle_result(execution.outcome);
   }
 }
 
@@ -340,12 +283,15 @@ async function run_identity_request(
     )
     .run(run_task);
 
-  emit_audit(audit.value());
+  emit_identity_audit(audit.value());
   return response;
 }
 
 function identity_config(env: IdentityEnv): IdentityConfig {
-  const parsed = parse_https_origin("PUBLIC_ORIGIN", env.PUBLIC_ORIGIN).value();
+  const parsed = parse_application_origin(
+    "PUBLIC_ORIGIN",
+    env.PUBLIC_ORIGIN,
+  ).value();
 
   if (parsed[0] === "invalid") {
     throw configuration_error(parsed[1]);
@@ -367,65 +313,9 @@ async function execute<
 ): Promise<IdentityExecution<IdentityFailure, result>> {
   const execution = await run_identity_program(
     program,
-    create_identity_runtime(env),
+    create_identity_runtime(env.IDENTITY_DB, env.USER_DELETED_EVENTS),
   );
 
-  emit_audit(execution.audit);
+  emit_identity_audit(execution.audit);
   return execution;
-}
-
-function session_issue_result(
-  outcome: Either<IdentityFailure, IssuedSession>,
-): SessionIssueResult {
-  if (!Left.is(outcome)) {
-    return { status: "issued", session: outcome[1] };
-  }
-
-  if (outcome[1][0] === "invalid_identity") {
-    return { status: "invalid_identity" };
-  }
-
-  if (outcome[1][0] === "user_unavailable") {
-    return { status: "user_unavailable" };
-  }
-
-  return unexpected_identity_failure(outcome[1]);
-}
-
-function authentication_result(
-  outcome: Either<IdentityFailure, Principal>,
-): AuthenticationResult {
-  if (Left.is(outcome)) {
-    if (outcome[1][0] !== "unauthenticated") {
-      return unexpected_identity_failure(outcome[1]);
-    }
-
-    return { status: "unauthenticated" };
-  }
-
-  return { status: "authenticated", principal: outcome[1] };
-}
-
-function user_lifecycle_result(
-  outcome: Either<IdentityFailure, void>,
-): UserLifecycleResult {
-  if (Left.is(outcome)) {
-    if (outcome[1][0] !== "not_found") {
-      return unexpected_identity_failure(outcome[1]);
-    }
-
-    return { status: "not_found" };
-  }
-
-  return { status: "updated" };
-}
-
-function unexpected_identity_failure(failure: IdentityFailure): never {
-  throw new Error(`unexpected identity failure ${failure[0]}`);
-}
-
-function emit_audit(events: readonly IdentityAuditEvent[]): void {
-  for (const event of events) {
-    console.log(JSON.stringify(event));
-  }
 }

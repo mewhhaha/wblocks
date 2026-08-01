@@ -1,0 +1,14 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "captured-email",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-07-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "kv_namespaces": [
+    {
+      "binding": "EMAIL_MESSAGES",
+      "id": "00000000000000000000000000000001"
+    }
+  ]
+}

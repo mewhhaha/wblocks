@@ -17,6 +17,7 @@ import {
   no_content,
   origin_matches,
   read_bounded_json,
+  type OriginPolicy,
 } from "typeclasses/http";
 import { from_nullable, type MaybeValue } from "@mewhhaha/typeclasses/maybe";
 import { Applicative } from "@mewhhaha/typeclasses/typeclasses";
@@ -59,9 +60,9 @@ export function validation_response(
 
 export function require_same_origin(
   request: Request,
-  expectedOrigin: string,
+  policy: OriginPolicy,
 ): Response | undefined {
-  if (origin_matches(request, expectedOrigin)) {
+  if (origin_matches(request, policy)) {
     return undefined;
   }
 

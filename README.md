@@ -1,30 +1,34 @@
-# Authentication building blocks for Cloudflare Workers
+# wblocks: authentication building blocks for Cloudflare Workers
 
-This repository contains three Workers that can be copied into an application:
+This repository contains six Workers that can be copied into an application:
 
-- `identity` owns users, sessions, account state, and the session cookie.
+- `identity` owns the public session HTTP API and trusted verifier RPC.
+- `identity-email-issuer` creates sessions after email proof.
+- `identity-passkey-issuer` creates or rotates sessions after passkey proof.
+- `identity-admin` enables, disables, or deletes users by ID.
 - `email-auth` proves control of an email address with a one-time sign-in link.
 - `passkey-auth` proves possession of a passkey for login or step-up
   authentication.
 
-Email and passkey authentication are peers. Neither owns users or sessions.
-After verifying a proof, each calls `identity` through a private service
-binding and receives an identity-owned session.
+The four identity deployments share one D1 database, but expose separate RPC
+surfaces. Email and passkey authentication are peers. Neither owns users or
+sessions. After verifying a proof, each calls its dedicated private issuer
+and receives an identity-owned session.
 
 ```text
 Browser
-  ├─ /api/auth/session, /logout, /user ──────────────> identity
-  ├─ /api/auth/email/* ──────────────────────────────> email-auth
-  │                                                       │
-  └─ /api/auth/passkeys/* ───────────────────────────> passkey-auth
-                                                          │
-                           private Worker RPC <────────────┘
-                                      │
-                                   identity
-                                      │
-                              user.deleted queue
-                                      │
-                                passkey-auth
+  ├─ /api/auth/session, /logout, /user ─────────> identity verifier
+  ├─ /api/auth/email/* ─────────────────────────> email-auth
+  │                                                  │
+  │                                    identity-email-issuer
+  └─ /api/auth/passkeys/* ──────────────────────> passkey-auth
+                                                     │
+                                       identity-passkey-issuer
+
+identity verifier ── user.deleted queue + DLQ ──> passkey-auth
+identity-admin <──── trusted operations Worker
+
+All four identity Workers ──────────────────────> identity D1
 ```
 
 All application workflows use the effect and monadic system from
@@ -95,10 +99,10 @@ Copy `identity`, `email-auth`, `passkey-auth`, and `typeclasses` into the
 target workspace. The local `typeclasses` package contains the
 shared Router, bounded HTTP parsing, system effects, deferred
 `Task`-to-`Maybe` boundary adapter, and applicative `Validation` patterns used
-by all three Workers. Keep their workspace dependencies and the pinned
+by the Workers. Keep their workspace dependencies and the pinned
 `@mewhhaha/typeclasses` dependency.
 
-The blocks are pinned to `@mewhhaha/typeclasses` 0.7.3.
+The blocks are pinned to `@mewhhaha/typeclasses` 0.8.0.
 
 If passkeys are not needed yet, omit `passkey-auth`. Identity and email auth
 form a complete email-link login system on their own.
@@ -118,24 +122,43 @@ import { create_passkey_client } from "@blocks/passkey-auth/client";
 These packages are intended to live in the application's workspace. They are
 not published packages.
 
+## Complete React example
+
+[`examples/react-app`](examples/react-app) is a runnable Vite and React
+consumer. It covers email callback exchange, session restoration, passkey
+login and management, logout, and account deletion. Its small gateway Worker
+uses generated service-binding types and an effectful routing program to keep
+every browser request on the application origin.
+
+See the example's [consumer guide](examples/react-app/README.md) for local
+development with the Cloudflare Vite plugin, database setup, deployment, and
+instructions for copying only the browser authentication service into an
+existing application.
+
 ## 2. Create Cloudflare resources
 
-Create one D1 database for each deployed Worker and a deletion queue when
-passkeys are enabled:
+Create one D1 database for each block and both deletion queues when passkeys
+are enabled:
 
 ```sh
 pnpm exec wrangler d1 create block-identity
 pnpm exec wrangler d1 create block-email-auth
 pnpm exec wrangler d1 create block-passkey-auth
 pnpm exec wrangler queues create block-auth-user-deleted
+pnpm exec wrangler queues create block-auth-user-deleted-dlq
+pnpm exec wrangler queues update block-auth-user-deleted --message-retention-period-secs 1209600
+pnpm exec wrangler queues update block-auth-user-deleted-dlq --message-retention-period-secs 1209600
 ```
+
+Fourteen-day retention requires a Queues plan that permits it. On the free
+tier, use the maximum accepted retention and shorten the alert response time.
 
 Replace the placeholder database IDs in the corresponding `wrangler.jsonc`
 files:
 
 | Worker | Binding | Database |
 | --- | --- | --- |
-| `identity` | `IDENTITY_DB` | `block-identity` |
+| all four identity Workers | `IDENTITY_DB` | `block-identity` |
 | `email-auth` | `EMAIL_DB` | `block-email-auth` |
 | `passkey-auth` | `PASSKEY_DB` | `block-passkey-auth` |
 
@@ -156,21 +179,39 @@ Set the application-specific variables:
 | passkey | `RP_ID` | `app.example.com` | Origin hostname |
 | passkey | `RP_NAME` | `Example App` | Name in browser prompts |
 
-Email and passkey Workers both need a service binding to identity:
+The authentication Workers bind only to the authority they need:
 
 ```jsonc
+// email-auth/wrangler.jsonc
 {
   "services": [
     {
-      "binding": "IDENTITY",
-      "service": "block-identity"
+      "binding": "IDENTITY_EMAIL_ISSUER",
+      "service": "block-identity-email-issuer"
     }
   ]
 }
 ```
 
-Identity produces deletion events and passkey-auth consumes them. The queue
-name in both Worker configurations must match the created queue.
+```jsonc
+// passkey-auth/wrangler.jsonc
+{
+  "services": [
+    {
+      "binding": "IDENTITY_VERIFIER",
+      "service": "block-identity"
+    },
+    {
+      "binding": "IDENTITY_PASSKEY_ISSUER",
+      "service": "block-identity-passkey-issuer"
+    }
+  ]
+}
+```
+
+Identity produces deletion events and passkey-auth consumes them. The primary
+queue and DLQ names in the Worker configurations must match the created
+queues.
 
 Apply every deployed schema:
 
@@ -211,10 +252,13 @@ Add routes like these to the respective configurations:
 ]
 ```
 
-Deploy identity first because both authentication methods bind to it:
+Deploy the private identity authorities before their callers:
 
 ```sh
 pnpm exec wrangler deploy --config identity/wrangler.jsonc
+pnpm exec wrangler deploy --config identity/email-issuer.wrangler.jsonc
+pnpm exec wrangler deploy --config identity/passkey-issuer.wrangler.jsonc
+pnpm exec wrangler deploy --config identity/admin.wrangler.jsonc
 pnpm exec wrangler deploy --config email-auth/wrangler.jsonc
 pnpm exec wrangler deploy --config passkey-auth/wrangler.jsonc
 ```
@@ -292,13 +336,13 @@ minutes. Delete or anonymize application-owned records separately.
 
 ## 5. Protect application Worker routes
 
-Bind trusted application Workers directly to identity:
+Bind trusted application Workers directly to the verifier:
 
 ```jsonc
 {
   "services": [
     {
-      "binding": "IDENTITY",
+      "binding": "IDENTITY_VERIFIER",
       "service": "block-identity"
     }
   ]
@@ -324,7 +368,7 @@ async function account_response(
   request: Request,
   env: ApplicationEnv,
 ): Promise<Response> {
-  const authentication = await env.IDENTITY.authenticate_session(
+  const authentication = await env.IDENTITY_VERIFIER.authenticate_session(
     request.headers.get("cookie"),
   );
 
@@ -347,8 +391,8 @@ async function account_response(
 Sensitive routes can require a specific recent authentication method:
 
 ```ts
-await env.IDENTITY.authenticate_recent_email(cookieHeader);
-await env.IDENTITY.authenticate_recent_passkey(cookieHeader);
+await env.IDENTITY_VERIFIER.authenticate_recent_email(cookieHeader);
+await env.IDENTITY_VERIFIER.authenticate_recent_passkey(cookieHeader);
 ```
 
 Both return `{ status: "authenticated", principal }` or
@@ -427,29 +471,52 @@ Passkey-auth consumes the event and removes the user's credentials.
 
 ## Trusted identity RPC
 
-Application Workers may use these identity methods:
+Application Workers may use only the verifier methods:
 
 ```ts
 authenticate_session(cookieHeader)
 authenticate_recent_email(cookieHeader)
 authenticate_recent_passkey(cookieHeader)
-disable_user(userId)
-enable_user(userId)
-delete_user(userId)
 ```
 
-Disabling a user revokes active sessions. The three completion methods are for
-authentication Workers only:
+Bind a trusted operations Worker to `block-identity-admin` only when it needs:
+
+```jsonc
+{
+  "services": [
+    {
+      "binding": "IDENTITY_ADMIN",
+      "service": "block-identity-admin"
+    }
+  ]
+}
+```
 
 ```ts
+await env.IDENTITY_ADMIN.disable_user(userId);
+await env.IDENTITY_ADMIN.enable_user(userId);
+await env.IDENTITY_ADMIN.delete_user(userId);
+```
+
+Disabling a user revokes active sessions. Issuance methods live on two
+separate services and are for their matching authentication Workers only:
+
+```ts
+// block-identity-email-issuer
 complete_email_authentication(email)
+
+// block-identity-passkey-issuer
 complete_passkey_authentication(userId)
 complete_passkey_step_up({ userId, sessionId })
 ```
 
-Do not expose completion methods through an application HTTP endpoint. A
-caller with access to them can assert that authentication has already
-succeeded.
+Do not give applications issuer or admin bindings by default, and never expose
+an issuer through an application HTTP endpoint. A caller with issuer access
+can assert that authentication has already succeeded.
+
+Generate operations bindings with both the consumer configuration and
+`identity/admin.wrangler.jsonc`, just as verifier consumers include
+`identity/wrangler.jsonc`.
 
 ## HTTP reference
 
@@ -490,6 +557,73 @@ Typical recoverable responses are:
 
 Do not reveal whether an arbitrary email already belongs to a user.
 
+## Production operations
+
+The checked-in rate-limit values are:
+
+| Flow | Edge limit | Authoritative limit |
+| --- | --- | --- |
+| email link | 3/address/minute and 100/global/minute | 3/address/minute and 100/global/minute |
+| passkey login options | 20/client IP/minute | 300/global/minute |
+
+When changing these values, update both the policy in `effects.ts` and the
+matching edge binding in `wrangler.jsonc`.
+
+Cloudflare rate-limit bindings are fast abuse filters but may be permissive
+across locations. Each authentication Worker therefore performs the final
+decision in a per-minute Durable Object. A `429` includes
+`Retry-After: 60`.
+
+The email link lifetime defaults to 10 minutes. Both D1 expiry and the message
+copy derive from `magicLinkTtlMs`; change the policy, not the email template.
+The email parser preserves the local part and lowercases only the domain.
+Verify the configured sender with Cloudflare Email Sending and publish the
+SPF, DKIM, and DMARC records required for the sending domain.
+
+Production logs are structured JSON and intentionally avoid email addresses,
+credential payloads, session tokens, link codes, and stable email hashes.
+Local `http://localhost` email delivery additionally logs the simulated
+message for interactive testing. Restrict log access as authentication
+metadata is still sensitive.
+
+Monitor at least:
+
+- Worker 5xx rates, D1 errors, and Email Sending failures;
+- authoritative `429` rates by flow;
+- identity outbox age and repeated delivery attempts;
+- primary queue backlog, oldest-message age, retries, and DLQ depth;
+- scheduled-trigger failures or missing executions;
+- passkey verification rejection spikes.
+
+Treat any message in `block-auth-user-deleted-dlq` as unfinished deletion
+work. Inspect and validate the event, fix the consumer fault, then republish
+it to `block-auth-user-deleted`. Deletion is idempotent, so replay is safe.
+Do not discard the DLQ until the corresponding user's passkey records are
+confirmed absent.
+
+Before a D1 repair, retrieve the available Time Travel bookmark:
+
+```sh
+pnpm exec wrangler d1 time-travel info block-identity
+pnpm exec wrangler d1 time-travel info block-email-auth
+pnpm exec wrangler d1 time-travel info block-passkey-auth
+```
+
+Use `wrangler d1 time-travel restore --help` and restore only after preserving
+forensic evidence and accounting for writes after the selected bookmark.
+Restoring identity can resurrect sessions or users, so revoke affected
+sessions and reconcile deletion events before reopening traffic.
+
+For rollout, deploy and migrate a staging copy first, exercise email delivery
+and a real platform passkey, then canary the public Workers. The issuer and
+admin Workers have no public routes. Roll back Worker code by version; never
+roll back D1 migrations by replacing a database blindly.
+
+Production readiness remains shared with the consuming application. It must
+provide authorization, protect its own admin surface, delete or anonymize
+application-owned user records, define retention, and have an account
+recovery policy.
+
 ## Verify a copied integration
 
 Regenerate binding types whenever a Worker configuration changes, then run
@@ -501,6 +635,8 @@ pnpm check
 pnpm build
 ```
 
-The build command bundles all three Workers without deploying them.
-`pnpm check` also runs the workerd integration test, which applies the real D1
-migration and exercises identity RPC plus HTTP session authentication.
+The build command bundles all six authentication Workers and the React
+example gateway without deploying them.
+`pnpm check` runs example-based and seeded QuickCheck program tests, focused
+workerd binding and D1 tests, and the full multi-Worker email and passkey
+authentication harness.

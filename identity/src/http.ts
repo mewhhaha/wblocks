@@ -10,6 +10,7 @@ import {
   json_response,
   no_content,
   origin_matches,
+  type OriginPolicy,
 } from "typeclasses/http";
 import type {
   IdentityApiError,
@@ -29,9 +30,9 @@ export function error_response(
 
 export function require_same_origin(
   request: Request,
-  expectedOrigin: string,
+  policy: OriginPolicy,
 ): Response | undefined {
-  if (origin_matches(request, expectedOrigin)) {
+  if (origin_matches(request, policy)) {
     return undefined;
   }
 

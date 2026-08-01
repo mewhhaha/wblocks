@@ -3,3 +3,4 @@ packages:
   - identity
   - email-auth
   - passkey-auth
+  - examples/*

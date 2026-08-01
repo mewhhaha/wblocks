@@ -1,3 +1,13 @@
+import {
+  Just,
+  Nothing,
+  type MaybeValue,
+} from "@mewhhaha/typeclasses/maybe";
+
+export type OriginPolicy =
+  | readonly ["exact", string]
+  | readonly ["localhost", "http://localhost"];
+
 export type JsonReadResult =
   | readonly ["parsed", unknown]
   | readonly ["bad_json", string]
@@ -84,9 +94,45 @@ export function no_content(headers?: HeadersInit): Response {
 
 export function origin_matches(
   request: Request,
-  expected_origin: string,
+  policy: OriginPolicy,
 ): boolean {
-  return request.headers.get("origin") === expected_origin;
+  return Just.is(resolve_allowed_origin(
+    policy,
+    request.headers.get("origin"),
+  ).value());
+}
+
+export function resolve_allowed_origin(
+  policy: OriginPolicy,
+  candidate: string | null,
+): MaybeValue<string> {
+  if (candidate === null) {
+    return Nothing<string>();
+  }
+
+  if (policy[0] === "exact") {
+    if (candidate === policy[1]) {
+      return Just(candidate);
+    }
+
+    return Nothing<string>();
+  }
+
+  try {
+    const parsed = new URL(candidate);
+
+    if (
+      parsed.origin === candidate &&
+      parsed.protocol === "http:" &&
+      parsed.hostname === "localhost"
+    ) {
+      return Just(candidate);
+    }
+  } catch {
+    return Nothing<string>();
+  }
+
+  return Nothing<string>();
 }
 
 export function error_message(error: unknown): string {

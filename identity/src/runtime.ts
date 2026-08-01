@@ -1,10 +1,15 @@
-import type { IdentityRuntime } from "./capabilities.ts";
+import type {
+  IdentityEventRuntime,
+  IdentityRepositoryRuntime,
+  IdentityRuntime,
+} from "./capabilities.ts";
 import type {
   SessionRecord,
   SessionWithUser,
   UserRecord,
   UserStatus,
 } from "./domain.ts";
+import type { UserDeletedEvent } from "./contracts.ts";
 import { error_message } from "./http.ts";
 
 type UserRow = {
@@ -34,7 +39,9 @@ type EventRow = {
   attempts: number;
 };
 
-export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
+export function create_identity_repository_runtime(
+  database: D1Database,
+): IdentityRepositoryRuntime {
   return {
     now() {
       return Date.now();
@@ -58,27 +65,29 @@ export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
     },
 
     async get_or_create_user(email, proposedId, timestamp) {
-      await env.IDENTITY_DB.prepare(
+      await database.prepare(
         `INSERT INTO users (id, email, status, created_at, updated_at)
          VALUES (?, ?, 'active', ?, ?)
          ON CONFLICT (email) DO NOTHING`,
       ).bind(proposedId, email, timestamp, timestamp).run();
 
-      const row = await env.IDENTITY_DB.prepare(
+      const row = await database.prepare(
         `SELECT id, email, status, created_at, updated_at
          FROM users
          WHERE email = ?`,
       ).bind(email).first<UserRow>();
 
       if (row === null) {
-        throw new Error(`user for email ${email} was not created or found`);
+        throw new Error(
+          `proposed user ${proposedId} was not created and no user was found`,
+        );
       }
 
       return user_record(row);
     },
 
     async get_user(id) {
-      const row = await env.IDENTITY_DB.prepare(
+      const row = await database.prepare(
         `SELECT id, email, status, created_at, updated_at
          FROM users
          WHERE id = ?`,
@@ -91,7 +100,7 @@ export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
     },
 
     async create_session(session) {
-      const row = await env.IDENTITY_DB.prepare(
+      const row = await database.prepare(
         `INSERT INTO sessions
           (id, user_id, token_hash, created_at, expires_at,
            email_verified_at, passkey_verified_at)
@@ -131,8 +140,8 @@ export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
       replacement,
       revokedAt,
     ) {
-      const [, result] = await env.IDENTITY_DB.batch<SessionRow>([
-        env.IDENTITY_DB.prepare(
+      const [, result] = await database.batch<SessionRow>([
+        database.prepare(
           `UPDATE sessions
            SET revoked_at = ?
            WHERE id = ?
@@ -140,7 +149,7 @@ export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
              AND revoked_at IS NULL
              AND expires_at > ?`,
         ).bind(revokedAt, previousSessionId, userId, revokedAt),
-        env.IDENTITY_DB.prepare(
+        database.prepare(
           `INSERT INTO sessions
             (id, user_id, token_hash, created_at, expires_at,
              email_verified_at, passkey_verified_at)
@@ -186,7 +195,7 @@ export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
     },
 
     async find_session(tokenHash, timestamp) {
-      const row = await env.IDENTITY_DB.prepare(
+      const row = await database.prepare(
         `${session_user_select()}
          WHERE sessions.token_hash = ?
            AND sessions.revoked_at IS NULL
@@ -201,7 +210,7 @@ export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
     },
 
     async find_session_by_id(sessionId, userId, timestamp) {
-      const row = await env.IDENTITY_DB.prepare(
+      const row = await database.prepare(
         `${session_user_select()}
          WHERE sessions.id = ?
            AND sessions.user_id = ?
@@ -217,7 +226,7 @@ export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
     },
 
     async revoke_session(sessionId, userId, revokedAt) {
-      await env.IDENTITY_DB.prepare(
+      await database.prepare(
         `UPDATE sessions
          SET revoked_at = ?
          WHERE id = ? AND user_id = ? AND revoked_at IS NULL`,
@@ -225,7 +234,7 @@ export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
     },
 
     async revoke_user_sessions(userId, revokedAt) {
-      await env.IDENTITY_DB.prepare(
+      await database.prepare(
         `UPDATE sessions
          SET revoked_at = ?
          WHERE user_id = ? AND revoked_at IS NULL`,
@@ -233,24 +242,28 @@ export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
     },
 
     async delete_user(userId, event, occurredAt) {
-      const [, result] = await env.IDENTITY_DB.batch([
-        env.IDENTITY_DB.prepare(
+      const [, result] = await database.batch([
+        database.prepare(
           `INSERT INTO user_event_outbox
             (id, type, user_id, occurred_at)
            SELECT ?, 'user.deleted', id, ?
            FROM users
            WHERE id = ?`,
         ).bind(event.eventId, occurredAt, userId),
-        env.IDENTITY_DB.prepare(
+        database.prepare(
           "DELETE FROM users WHERE id = ?",
         ).bind(userId),
       ]);
-      return result?.meta.changes === 1;
+      if (result === undefined) {
+        return false;
+      }
+
+      return result.meta.changes === 1;
     },
 
     async set_user_status(userId, status, timestamp) {
       const statements = [
-        env.IDENTITY_DB.prepare(
+        database.prepare(
           `UPDATE users
            SET status = ?, updated_at = ?
            WHERE id = ?`,
@@ -259,7 +272,7 @@ export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
 
       if (status === "disabled") {
         statements.push(
-          env.IDENTITY_DB.prepare(
+          database.prepare(
             `UPDATE sessions
              SET revoked_at = ?
              WHERE user_id = ? AND revoked_at IS NULL`,
@@ -267,12 +280,16 @@ export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
         );
       }
 
-      const [result] = await env.IDENTITY_DB.batch(statements);
-      return result?.meta.changes === 1;
+      const [result] = await database.batch(statements);
+      if (result === undefined) {
+        return false;
+      }
+
+      return result.meta.changes === 1;
     },
 
     async list_pending_user_events() {
-      const result = await env.IDENTITY_DB.prepare(
+      const result = await database.prepare(
         `SELECT id, user_id, occurred_at, attempts
          FROM user_event_outbox
          WHERE delivered_at IS NULL
@@ -292,7 +309,7 @@ export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
     },
 
     async record_event_attempt(eventId) {
-      await env.IDENTITY_DB.prepare(
+      await database.prepare(
         `UPDATE user_event_outbox
          SET attempts = attempts + 1
          WHERE id = ? AND delivered_at IS NULL`,
@@ -300,7 +317,7 @@ export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
     },
 
     async mark_event_delivered(eventId, deliveredAt) {
-      await env.IDENTITY_DB.prepare(
+      await database.prepare(
         `UPDATE user_event_outbox
          SET delivered_at = ?
          WHERE id = ? AND delivered_at IS NULL`,
@@ -309,30 +326,46 @@ export function create_identity_runtime(env: IdentityEnv): IdentityRuntime {
 
     async purge_expired(timestamp) {
       const deliveredRetention = timestamp - 7 * 24 * 60 * 60 * 1_000;
-      await env.IDENTITY_DB.batch([
-        env.IDENTITY_DB.prepare(
+      await database.batch([
+        database.prepare(
           "DELETE FROM sessions WHERE expires_at <= ?",
         ).bind(timestamp),
-        env.IDENTITY_DB.prepare(
+        database.prepare(
           `DELETE FROM user_event_outbox
            WHERE delivered_at IS NOT NULL AND delivered_at <= ?`,
         ).bind(deliveredRetention),
       ]);
     },
+  };
+}
 
+export function create_identity_event_runtime(
+  queue: Queue<UserDeletedEvent>,
+): IdentityEventRuntime {
+  return {
     async publish_user_event(event) {
       try {
-        await env.USER_DELETED_EVENTS.send(event);
+        await queue.send(event);
         return true;
       } catch (error) {
-        console.error({
+        console.error(JSON.stringify({
           message: "user deletion event delivery failed",
           eventId: event.eventId,
           error: error_message(error),
-        });
+        }));
         return false;
       }
     },
+  };
+}
+
+export function create_identity_runtime(
+  database: D1Database,
+  queue: Queue<UserDeletedEvent>,
+): IdentityRuntime {
+  return {
+    ...create_identity_repository_runtime(database),
+    ...create_identity_event_runtime(queue),
   };
 }
 

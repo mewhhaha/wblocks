@@ -18,10 +18,28 @@
       "migrations_dir": "migrations"
     }
   ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PASSKEY_RATE_LIMITER",
+        "class_name": "PasskeyRateLimiter"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["PasskeyRateLimiter"]
+    }
+  ],
   "services": [
     {
-      "binding": "IDENTITY",
+      "binding": "IDENTITY_VERIFIER",
       "service": "block-identity"
+    },
+    {
+      "binding": "IDENTITY_PASSKEY_ISSUER",
+      "service": "block-identity-passkey-issuer"
     }
   ],
   "ratelimits": [
@@ -40,7 +58,9 @@
         "queue": "block-auth-user-deleted",
         "max_batch_size": 10,
         "max_batch_timeout": 5,
-        "max_retries": 5
+        "max_retries": 5,
+        "retry_delay": 60,
+        "dead_letter_queue": "block-auth-user-deleted-dlq"
       }
     ]
   },

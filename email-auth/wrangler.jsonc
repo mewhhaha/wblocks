@@ -19,10 +19,24 @@
       "migrations_dir": "migrations"
     }
   ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "EMAIL_RATE_LIMITER",
+        "class_name": "EmailRateLimiter"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["EmailRateLimiter"]
+    }
+  ],
   "services": [
     {
-      "binding": "IDENTITY",
-      "service": "block-identity"
+      "binding": "IDENTITY_EMAIL_ISSUER",
+      "service": "block-identity-email-issuer"
     }
   ],
   "send_email": [

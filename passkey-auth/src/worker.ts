@@ -4,6 +4,7 @@ import {
   Left,
   type Either,
 } from "@mewhhaha/typeclasses/either";
+import { Just } from "@mewhhaha/typeclasses/maybe";
 import {
   Effect,
   Program,
@@ -23,9 +24,13 @@ import { run_writer } from "@mewhhaha/typeclasses/writer";
 import { Applicative } from "@mewhhaha/typeclasses/typeclasses";
 import {
   configuration_error,
-  parse_https_origin,
+  parse_application_origin,
   parse_non_empty,
 } from "typeclasses/configuration";
+import {
+  resolve_allowed_origin,
+  type OriginPolicy,
+} from "typeclasses/http";
 import { run_system_capabilities } from "typeclasses/system";
 import type { UserDeletedEvent } from "@blocks/identity/contracts";
 import type { Principal } from "@blocks/identity/contracts";
@@ -86,13 +91,15 @@ import {
   type PasskeyPolicy,
 } from "./effects.ts";
 
+export { PasskeyRateLimiter } from "./rate-limiter.ts";
+
 type PasskeyRequestRequirements =
   | WithoutFails<PasskeyRequirements>
   | Router<PasskeyRoute>
   | Uses<AsTask>;
 
 type PasskeyConfig = {
-  readonly origin: string;
+  readonly origin: OriginPolicy;
 };
 
 type PasskeyOptions<options> = {
@@ -115,7 +122,10 @@ export default class PasskeyAuthWorker extends WorkerEntrypoint<PasskeyEnv> {
       const config = passkey_config(this.env);
       return await run_passkey_request(
         route_request(request, config),
-        create_passkey_runtime(this.env),
+        create_passkey_runtime(
+          this.env,
+          request_expected_origin(config.origin, request),
+        ),
         defaultPasskeyPolicy,
         {
           method: request.method,
@@ -146,7 +156,7 @@ export default class PasskeyAuthWorker extends WorkerEntrypoint<PasskeyEnv> {
           message: "invalid user deletion event",
           messageId: message.id,
         }));
-        message.ack();
+        message.retry();
         continue;
       }
 
@@ -458,14 +468,19 @@ function options_response<options>(
         404,
       );
     case "rate_limited":
-      return error_response(
+      return rate_limited_response(
         "rate_limited",
         "too many passkey login attempts",
-        429,
       );
     default:
       return unexpected_passkey_failure(outcome[1]);
   }
+}
+
+function rate_limited_response(code: string, message: string): Response {
+  const response = error_response(code, message, 429);
+  response.headers.set("retry-after", "60");
+  return response;
 }
 
 function verification_response(
@@ -530,16 +545,21 @@ async function run_passkey_request(
 
 function passkey_config(env: PasskeyEnv): PasskeyConfig {
   const relying_party = Applicative.lift(
-    (origin, rp_id): { readonly origin: string; readonly rp_id: string } => ({
+    (
+      origin,
+      rp_id,
+    ): { readonly origin: OriginPolicy; readonly rp_id: string } => ({
       origin,
       rp_id,
     }),
-    parse_https_origin("EXPECTED_ORIGIN", env.EXPECTED_ORIGIN),
+    parse_application_origin("EXPECTED_ORIGIN", env.EXPECTED_ORIGIN),
     parse_non_empty("RP_ID", env.RP_ID),
   );
   const parsed = Applicative.lift(
-    (config: { readonly origin: string; readonly rp_id: string }, _rp_name) =>
-      config,
+    (
+      config: { readonly origin: OriginPolicy; readonly rp_id: string },
+      _rp_name,
+    ) => config,
     relying_party,
     parse_non_empty("RP_NAME", env.RP_NAME),
   ).value();
@@ -548,7 +568,7 @@ function passkey_config(env: PasskeyEnv): PasskeyConfig {
     throw configuration_error(parsed[1]);
   }
 
-  const origin_url = new URL(parsed[1].origin);
+  const origin_url = new URL(parsed[1].origin[1]);
 
   if (origin_url.hostname === parsed[1].rp_id) {
     return { origin: parsed[1].origin };
@@ -559,6 +579,22 @@ function passkey_config(env: PasskeyEnv): PasskeyConfig {
     message:
       `${parsed[1].rp_id} does not match origin hostname ${origin_url.hostname}`,
   }]);
+}
+
+function request_expected_origin(
+  policy: OriginPolicy,
+  request: Request,
+): string {
+  const allowed_origin = resolve_allowed_origin(
+    policy,
+    request.headers.get("origin"),
+  ).value();
+
+  if (Just.is(allowed_origin)) {
+    return allowed_origin[1];
+  }
+
+  return policy[1];
 }
 
 function parse_user_deleted_event(value: unknown): UserDeletedEvent | null {

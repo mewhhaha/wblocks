@@ -9,6 +9,6 @@
   "dependencies": {
     "@blocks/identity": "workspace:*",
     "typeclasses": "workspace:*",
-    "@mewhhaha/typeclasses": "npm:@jsr/mewhhaha__typeclasses@0.7.3"
+    "@mewhhaha/typeclasses": "npm:@jsr/mewhhaha__typeclasses@0.8.0"
   }
 }

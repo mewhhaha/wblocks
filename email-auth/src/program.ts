@@ -4,7 +4,8 @@ import type { SystemCapability } from "typeclasses/system";
 import { Just } from "@mewhhaha/typeclasses/maybe";
 import {
   complete_email_authentication,
-  check_email_limits,
+  check_authoritative_email_limit,
+  check_email_edge_limits,
   consume_magic_link,
   consume_other_magic_links,
   delete_magic_link,
@@ -40,15 +41,26 @@ const EmailProgram = Program.scope<EmailRequirements>();
 
 export function request_email_link_program(email: string) {
   return EmailProgram(function* () {
+    const policy = yield* emailPolicy.ask();
+    const timestamp = yield* now();
     const emailHash = yield* hash_secret(email);
-    const limits = yield* check_email_limits(emailHash);
+    const edge_limits = yield* check_email_edge_limits(emailHash);
 
-    if (!limits.emailAllowed || !limits.globalAllowed) {
+    if (!edge_limits.emailAllowed || !edge_limits.globalAllowed) {
       return yield* fail<EmailFailure>(["rate_limited"]);
     }
 
-    const policy = yield* emailPolicy.ask();
-    const timestamp = yield* now();
+    const authoritative_allowed = yield* check_authoritative_email_limit(
+      emailHash,
+      timestamp,
+      policy.addressLimitPerMinute,
+      policy.globalLimitPerMinute,
+    );
+
+    if (!authoritative_allowed) {
+      return yield* fail<EmailFailure>(["rate_limited"]);
+    }
+
     const id = yield* random_id();
     const code = yield* random_token();
     const codeHash = yield* hash_secret(code);
@@ -63,7 +75,11 @@ export function request_email_link_program(email: string) {
 
     const callback = new URL(policy.emailCallbackUrl);
     callback.hash = `code=${encodeURIComponent(code)}`;
-    const [delivery] = yield* send_magic_link(email, callback.toString());
+    const [delivery] = yield* send_magic_link(
+      email,
+      callback.toString(),
+      policy.magicLinkTtlMs,
+    );
 
     if (delivery === "failed") {
       yield* delete_magic_link(id);
@@ -72,7 +88,7 @@ export function request_email_link_program(email: string) {
 
     yield* emailAudit.tell(email_audit_output({
       type: "email.link_sent",
-      emailHash,
+      linkId: id,
     }));
   });
 }

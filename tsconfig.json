@@ -4,6 +4,8 @@
     { "path": "./typeclasses" },
     { "path": "./identity" },
     { "path": "./email-auth" },
-    { "path": "./passkey-auth" }
+    { "path": "./passkey-auth" },
+    { "path": "./test-support/email" },
+    { "path": "./examples/react-app" }
   ]
 }

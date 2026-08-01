@@ -7,6 +7,8 @@ import {
 } from "./domain.ts";
 
 export type EmailPolicy = EmailAuthConfig & {
+  readonly addressLimitPerMinute: number;
+  readonly globalLimitPerMinute: number;
   readonly magicLinkTtlMs: number;
 };
 
@@ -15,6 +17,8 @@ export const emailPolicy = reader<"email-policy", EmailPolicy>();
 export function default_email_policy(config: EmailAuthConfig): EmailPolicy {
   return {
     ...config,
+    addressLimitPerMinute: 3,
+    globalLimitPerMinute: 100,
     magicLinkTtlMs: MAGIC_LINK_TTL_MS,
   };
 }
@@ -22,7 +26,7 @@ export function default_email_policy(config: EmailAuthConfig): EmailPolicy {
 export type EmailAuditEvent =
   | {
     readonly type: "email.link_sent";
-    readonly emailHash: string;
+    readonly linkId: string;
   }
   | {
     readonly type: "email.authentication_completed";

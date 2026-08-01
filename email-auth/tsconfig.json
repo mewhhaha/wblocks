@@ -16,12 +16,18 @@
     "strict": true,
     "types": [
       "../identity/worker-configuration.d.ts",
+      "../identity/admin-configuration.d.ts",
+      "../identity/email-issuer-configuration.d.ts",
+      "../identity/passkey-issuer-configuration.d.ts",
       "./worker-configuration.d.ts"
     ]
   },
   "include": [
     "../identity/src/**/*.ts",
     "../identity/worker-configuration.d.ts",
+    "../identity/admin-configuration.d.ts",
+    "../identity/email-issuer-configuration.d.ts",
+    "../identity/passkey-issuer-configuration.d.ts",
     "src/**/*.ts",
     "test/**/*.ts",
     "worker-configuration.d.ts"

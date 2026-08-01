@@ -1,18 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { Either, either } from "@mewhhaha/typeclasses/either";
-import type { Effect } from "@mewhhaha/typeclasses/effects";
+import {
+  Either,
+  Left,
+  either,
+} from "@mewhhaha/typeclasses/either";
+import {
+  Program,
+  type Effect,
+} from "@mewhhaha/typeclasses/effects";
+import {
+  check_effect,
+  pair_arbitrary,
+  string_arbitrary,
+} from "@mewhhaha/typeclasses/quickcheck";
 import {
   type IdentityRuntime,
 } from "../src/capabilities.ts";
 import { run_identity_program } from "../src/execution.ts";
 import type {
+  PendingUserEvent,
   SessionRecord,
+  SessionWithUser,
   StoredSession,
   UserRecord,
 } from "../src/domain.ts";
 import {
+  authenticate_session_program,
   complete_email_authentication_program,
   complete_passkey_step_up_program,
+  delete_current_user_program,
+  scheduled_maintenance_program,
   type IdentityFailure,
   type IdentityRequirements,
 } from "../src/program.ts";
@@ -144,6 +161,154 @@ describe("complete_passkey_step_up_program", () => {
   });
 });
 
+describe("authenticate_session_program", () => {
+  it("returns a typed failure before calling persistence without a cookie", async () => {
+    const result = await execute(
+      authenticate_session_program(null),
+      identity_runtime({}),
+    );
+
+    expect(result).toEqual(["unauthenticated"]);
+  });
+
+  it("hashes the cookie token before looking up its session", async () => {
+    let received_hash: string | undefined;
+    const runtime = identity_runtime({
+      async find_session(token_hash) {
+        received_hash = token_hash;
+        return session_with_user();
+      },
+    });
+
+    const result = await execute(
+      authenticate_session_program(
+        `other=value; __Host-block-auth=${"B".repeat(43)}`,
+      ),
+      runtime,
+    );
+
+    expect(received_hash).toBe(`hash:${"B".repeat(43)}`);
+    expect(result).toMatchObject({
+      user: { id: user.id },
+      session: {
+        id: "8a62da1c-e455-45bf-bdf9-53865ddab2ec",
+      },
+    });
+  });
+
+  it("finds the session token alongside every generated cookie", async () => {
+    const session_token = "B".repeat(43);
+    const identity_property = Program.scope<IdentityRequirements>();
+    const report = await check_effect({
+      arbitrary: pair_arbitrary(
+        string_arbitrary({
+          alphabet: "abcdefghijklmnopqrstuvwxyz",
+          min_length: 1,
+          max_length: 20,
+        }),
+        string_arbitrary({
+          alphabet: "abcdefghijklmnopqrstuvwxyz0123456789",
+          max_length: 40,
+        }),
+      ),
+      seed: 43,
+      iterations: 200,
+      property: ([cookie_name, cookie_value]) =>
+        identity_property(function* () {
+          yield* authenticate_session_program(
+            `${cookie_name}=${cookie_value}; __Host-block-auth=${session_token}`,
+          );
+        }),
+      run: async (effect) => {
+        let hashed_token: string | undefined;
+        let received_hash: string | undefined;
+        const runtime = identity_runtime({
+          async sha256(value) {
+            hashed_token = value;
+            return `hash:${value}`;
+          },
+          async find_session(token_hash) {
+            received_hash = token_hash;
+            return session_with_user();
+          },
+        });
+        const execution = await run_identity_program(effect, runtime);
+        const outcome = execution.outcome;
+
+        if (Left.is(outcome)) {
+          return false;
+        }
+
+        return hashed_token === session_token &&
+          received_hash === `hash:${session_token}`;
+      },
+    });
+
+    expect(report.iterations).toBe(200);
+  });
+});
+
+describe("delete_current_user_program", () => {
+  it("does not delete a user without recent authentication", async () => {
+    let deleted = false;
+    const runtime = identity_runtime({
+      now: () => 700_001,
+      async find_session() {
+        return session_with_user({
+          emailVerifiedAt: 0,
+          passkeyVerifiedAt: null,
+        });
+      },
+      async delete_user() {
+        deleted = true;
+        return true;
+      },
+    });
+
+    const result = await execute(
+      delete_current_user_program(
+        `__Host-block-auth=${"B".repeat(43)}`,
+      ),
+      runtime,
+    );
+
+    expect(result).toEqual(["recent_authentication_required"]);
+    expect(deleted).toBe(false);
+  });
+});
+
+describe("scheduled_maintenance_program", () => {
+  it("records delivery attempts and marks only delivered events", async () => {
+    const attempts: string[] = [];
+    const delivered: string[] = [];
+    const first_event_id = "10cc819d-cc4c-4ce2-a5b8-e84b144ba689";
+    const second_event_id = "148dd85d-da94-4ddb-8770-36c4777aaafe";
+    const runtime = identity_runtime({
+      async purge_expired() {},
+      async list_pending_user_events() {
+        return [
+          pending_event(first_event_id),
+          pending_event(second_event_id),
+        ];
+      },
+      async record_event_attempt(event_id) {
+        attempts.push(event_id);
+      },
+      async publish_user_event(event) {
+        return event.eventId === second_event_id;
+      },
+      async mark_event_delivered(event_id) {
+        delivered.push(event_id);
+      },
+    });
+
+    await execute(scheduled_maintenance_program(), runtime);
+
+    expect(attempts).toEqual([first_event_id, second_event_id]);
+    expect(delivered).toEqual([second_event_id]);
+  });
+});
+
 async function execute<
   requirements extends IdentityRequirements,
   result,
@@ -193,4 +358,35 @@ function identity_runtime(
 
 function session_record(session: StoredSession): SessionRecord {
   return { ...session, revokedAt: null };
+}
+
+function session_with_user(
+  overrides: Partial<SessionWithUser["session"]> = {},
+): SessionWithUser {
+  return {
+    user,
+    session: {
+      id: "8a62da1c-e455-45bf-bdf9-53865ddab2ec",
+      userId: user.id,
+      createdAt: 500,
+      expiresAt: 9_000_000,
+      emailVerifiedAt: 750,
+      passkeyVerifiedAt: null,
+      revokedAt: null,
+      ...overrides,
+    },
+  };
+}
+
+function pending_event(event_id: string): PendingUserEvent {
+  return {
+    attempts: 0,
+    event: {
+      version: 1,
+      eventId: event_id,
+      type: "user.deleted",
+      userId: user.id,
+      occurredAt: "1970-01-01T00:00:00.500Z",
+    },
+  };
 }

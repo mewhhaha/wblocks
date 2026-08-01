@@ -11,7 +11,7 @@ describe("email request parsing", () => {
       email: " Ada@Example.com ",
     }).value();
 
-    expect(email).toBe("ada@example.com");
+    expect(email).toBe("Ada@example.com");
   });
 
   it("rejects a malformed authentication code at the HTTP boundary", () => {

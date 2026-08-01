@@ -11,6 +11,10 @@ import {
   from_fn,
   run_task,
 } from "@mewhhaha/typeclasses/task";
+import {
+  check,
+  string_arbitrary,
+} from "@mewhhaha/typeclasses/quickcheck";
 import { describe, expect, it } from "vitest";
 import {
   dynamic_route,
@@ -73,6 +77,32 @@ describe("match_route", () => {
         path: "/dynamic/credential-1",
       }).value(),
     ).toEqual(["Right", ["dynamic", "credential-1"]]);
+  });
+
+  it("round-trips every generated dynamic path capture", () => {
+    const report = check({
+      arbitrary: string_arbitrary({
+        alphabet: "abcdefghijklmnopqrstuvwxyz0123456789-_/.",
+        max_length: 80,
+      }),
+      seed: 42,
+      iterations: 500,
+      property: (capture) => {
+        const route = match_route(routes, {
+          method: "DELETE",
+          path: `/dynamic/${capture}`,
+        }).value();
+
+        if (Left.is(route)) {
+          return false;
+        }
+
+        const [route_type, route_capture] = route[1];
+        return route_type === "dynamic" && route_capture === capture;
+      },
+    });
+
+    expect(report.iterations).toBe(500);
   });
 });
 

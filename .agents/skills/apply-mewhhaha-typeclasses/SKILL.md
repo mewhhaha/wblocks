@@ -1,6 +1,6 @@
 ---
 name: apply-mewhhaha-typeclasses
-description: Design, implement, and review this repository's TypeScript and Cloudflare Worker code using @mewhhaha/typeclasses 0.7.3 beyond basic Program wrappers. Use for changes to identity, email-auth, passkey-auth, HTTP parsing, domain errors, capabilities, interpreters, observability, tests, or build configuration, and for audits of Validation, Maybe, Either, Fails, Reader or Writer cells, Task composition, custom effects, and the source transformer.
+description: Design, implement, and review this repository's TypeScript and Cloudflare Worker code using @mewhhaha/typeclasses 0.8.0 beyond basic Program wrappers. Use for changes to identity, email-auth, passkey-auth, HTTP parsing, domain errors, capabilities, interpreters, observability, property tests, or build configuration, and for audits of Validation, Maybe, Either, Fails, Reader or Writer cells, Task composition, QuickCheck, custom effects, and the source transformer.
 ---
 
 # Apply mewhhaha Typeclasses
@@ -17,7 +17,7 @@ command bus around ordinary imperative code.
 3. Read [references/api-and-repository-seams.md](references/api-and-repository-seams.md).
 4. Inspect the installed package's `README.md`, tutorial, or granular `.d.ts`
    entrypoint before using an API not covered by the reference.
-5. Prefer the installed 0.7.3 declarations over recollection or docs for a
+5. Prefer the installed 0.8.0 declarations over recollection or docs for a
    different version. The library is pre-1.0.
 
 ## Classify the computation first
@@ -35,6 +35,7 @@ Select abstractions by semantics:
 | Deferred asynchronous work | `Task` through `from_fn` |
 | Independent deferred work | Task's applicative composition |
 | Dependent steps in one monad | `Do` |
+| Broad deterministic invariants | QuickCheck `check` or `check_effect` |
 | Mixed built-in and application capabilities | `Program` and `Effect` |
 | External system interaction | A focused custom effect and edge interpreter |
 | Guaranteed cleanup around handled effects | `Effect.ensuring` |
@@ -122,6 +123,10 @@ Use these seams when the touched behavior warrants them:
 - Exercise programs in tests with small in-memory interpreters, `run_except`,
   Reader values, and collected Writer output. Assert raw public results only
   after the program has been fully interpreted.
+- Use `check` for pure invariants and `check_effect` for `Program` invariants.
+  Give every property an explicit seed and iteration count. Prefer built-in
+  arbitraries and shrinking over hand-written random loops. Keep named edge
+  cases as example-based tests.
 - Add reusable pure composition patterns to `typeclasses`.
   Shared cross-Worker capabilities such as Router also belong there. Add
   Worker-specific effects to the Worker that owns their interpreter.
@@ -190,6 +195,8 @@ Before finishing:
 3. Confirm each custom effect is interpreted only at Worker or test edges.
 4. Confirm Reader and Writer cells have unique literal keys declared once.
 5. Confirm Task work is deferred and cancellation is passed where available.
-6. Run the focused tests, `pnpm check`, and the relevant Wrangler dry-run build.
-7. If transformer integration changed, inspect diagnostics and the emitted
+6. Confirm QuickCheck properties have reproducible seeds and interpret effects
+   only through controlled test runtimes.
+7. Run the focused tests, `pnpm check`, and the relevant Wrangler dry-run build.
+8. If transformer integration changed, inspect diagnostics and the emitted
    bundle rather than assuming lowering occurred.

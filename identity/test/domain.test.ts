@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { is_recent, parse_email, RECENT_AUTHENTICATION_MS } from "../src/domain.ts";
 
 describe("parse_email", () => {
-  it("normalizes a valid email address", () => {
+  it("preserves the local part and normalizes the domain", () => {
     expect(parse_email("  Ada@Example.COM ").value()).toEqual([
       "valid",
-      "ada@example.com",
+      "Ada@example.com",
     ]);
   });
 

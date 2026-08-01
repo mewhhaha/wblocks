@@ -1,0 +1,37 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "block-auth-example-react",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-07-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/auth/*"]
+  },
+  "services": [
+    {
+      "binding": "IDENTITY_HTTP",
+      "service": "block-identity"
+    },
+    {
+      "binding": "EMAIL_AUTH_HTTP",
+      "service": "block-email-auth"
+    },
+    {
+      "binding": "PASSKEY_AUTH_HTTP",
+      "service": "block-passkey-auth"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  }
+}

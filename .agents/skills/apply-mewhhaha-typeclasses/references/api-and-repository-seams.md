@@ -1,13 +1,13 @@
 # Typeclasses API and block-auth seams
 
-Use this reference after reading the skill. It records the installed 0.7.3 API
+Use this reference after reading the skill. It records the installed 0.8.0 API
 shapes and the concrete repository opportunities found during the initial
 audit.
 
 ## Sources
 
 - Installed package:
-  `node_modules/.pnpm/@jsr+mewhhaha__typeclasses@0.7.3/node_modules/@jsr/mewhhaha__typeclasses`
+  `node_modules/.pnpm/@jsr+mewhhaha__typeclasses@0.8.0/node_modules/@jsr/mewhhaha__typeclasses`
 - Installed `README.md`, especially Choosing a type, Tagged Values, Build-Time
   Transform, Effects Instead of Transformers, Typed Failure, IO and Task,
   Async and Concurrency, and Validation.
@@ -15,7 +15,7 @@ audit.
 - Installed granular declarations under `_dist/src`.
 - Sibling source guidance in `../typeclasses/LLMS.md` and its
   `case_studies/cloudflare_crud_worker/` Router implementation. Treat these as
-  design references and confirm every used API against installed 0.7.3.
+  design references and confirm every used API against installed 0.8.0.
 - Primary package page: <https://jsr.io/@mewhhaha/typeclasses>
 
 The package is pre-1.0. Check the installed declarations before copying syntax
@@ -390,9 +390,65 @@ differently parameterized custom `Effect` requirements: its generator is
 typed for one monad instance. Use `Program.scope<requirements>()` for that
 workflow so the requirement union remains precise.
 
+## QuickCheck for domain invariants
+
+Typeclasses 0.8.0 exports deterministic generators, shrinking, property
+checks, and reusable laws from `@mewhhaha/typeclasses/quickcheck`.
+
+Use `check` for pure shared abstractions such as routing:
+
+```ts
+const report = check({
+  arbitrary: string_arbitrary({ max_length: 80 }),
+  seed: 42,
+  iterations: 500,
+  property: (capture) => route_capture_round_trips(capture),
+});
+```
+
+Use `check_effect` when the invariant spans a `Program` and several
+capabilities:
+
+```ts
+await check_effect({
+  arbitrary: string_arbitrary({
+    alphabet: "abcdefghijklmnopqrstuvwxyz0123456789",
+    min_length: 1,
+    max_length: 40,
+  }),
+  seed: 43,
+  iterations: 200,
+  property: (local_part) =>
+    request_email_link_program(`${local_part}@example.com`),
+  run: (effect) => run_email_property(effect, controlled_runtime),
+});
+```
+
+The `run` function is the test boundary. Interpret the generated program
+through the same effect handlers as ordinary program tests, with a fresh
+in-memory runtime for each iteration. Return `false` when the cross-effect
+invariant is violated. Let unexpected interpreter errors throw so
+`PropertyFailure` preserves their evidence.
+
+Prefer `integer_arbitrary`, `boolean_arbitrary`, `string_arbitrary`,
+`array_arbitrary`, `pair_arbitrary`, and `triple_arbitrary`. Use
+`map_arbitrary` when a domain value needs a reversible conversion so shrinking
+is preserved. Use `Do(Gen, ...)` only when later generated values depend on
+earlier ones.
+
+Property tests complement named scenarios:
+
+- Keep boundary examples for exact failures, expiry limits, and malformed
+  input.
+- Use properties for invariants over many valid tokens, cookie combinations,
+  route captures, email addresses, timestamps, or counters.
+- Pin the seed and iteration count in source so failures replay exactly.
+- Do not introduce randomness into production effects or use shared D1 state
+  across property iterations.
+
 ## Focus custom effects by boundary
 
-Typeclasses 0.7.3 provides a cast-free operation constructor. Use it for a
+Typeclasses 0.8.0 provides a cast-free operation constructor. Use it for a
 stable operation tuple:
 
 ```ts

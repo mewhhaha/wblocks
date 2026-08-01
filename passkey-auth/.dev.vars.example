@@ -1,0 +1,3 @@
+EXPECTED_ORIGIN="http://localhost"
+RP_ID="localhost"
+RP_NAME="Blocks example"

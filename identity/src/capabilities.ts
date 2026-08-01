@@ -185,7 +185,7 @@ export type IdentityOutboxCapability =
   | RecordEventAttempt;
 export type IdentityEventCapability = PublishUserEvent;
 
-export type IdentityRuntime = SystemRuntime & {
+export type IdentityRepositoryRuntime = SystemRuntime & {
   get_or_create_user(
     email: string,
     proposedId: string,
@@ -228,8 +228,13 @@ export type IdentityRuntime = SystemRuntime & {
   record_event_attempt(eventId: string): Promise<void>;
   mark_event_delivered(eventId: string, deliveredAt: number): Promise<void>;
   purge_expired(now: number): Promise<void>;
+};
+
+export type IdentityEventRuntime = {
   publish_user_event(event: UserDeletedEvent): Promise<boolean>;
 };
+
+export type IdentityRuntime = IdentityRepositoryRuntime & IdentityEventRuntime;
 
 type WithoutIdentityUserCapability<requirements> =
   requirements extends IdentityUserCapability ? never : requirements;
@@ -393,7 +398,7 @@ export function publish_user_event(
 export function run_identity_users<requirements, output>(
   effect: Effect<requirements, output>,
   runtime: Pick<
-    IdentityRuntime,
+    IdentityRepositoryRuntime,
     "delete_user" | "get_or_create_user" | "get_user" | "set_user_status"
   >,
 ): Effect<
@@ -460,7 +465,7 @@ export function run_identity_users<requirements, output>(
 export function run_identity_sessions<requirements, output>(
   effect: Effect<requirements, output>,
   runtime: Pick<
-    IdentityRuntime,
+    IdentityRepositoryRuntime,
     | "create_session"
     | "find_session"
     | "find_session_by_id"
@@ -554,7 +559,7 @@ export function run_identity_sessions<requirements, output>(
 export function run_identity_outbox<requirements, output>(
   effect: Effect<requirements, output>,
   runtime: Pick<
-    IdentityRuntime,
+    IdentityRepositoryRuntime,
     | "list_pending_user_events"
     | "mark_event_delivered"
     | "purge_expired"
@@ -611,7 +616,7 @@ export function run_identity_outbox<requirements, output>(
 
 export function run_identity_events<requirements, output>(
   effect: Effect<requirements, output>,
-  runtime: Pick<IdentityRuntime, "publish_user_event">,
+  runtime: IdentityEventRuntime,
 ): Effect<
   WithoutIdentityEventCapability<requirements> | Uses<AsTask>,
   output

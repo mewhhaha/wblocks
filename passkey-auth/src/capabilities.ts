@@ -86,7 +86,11 @@ export type PasskeyRuntime = SystemRuntime & {
   authenticate_recent_email(
     cookieHeader: string | null,
   ): Promise<AuthenticationResult>;
-  limit_login_options(clientKey: string): Promise<boolean>;
+  limit_login_options_edge(clientKey: string): Promise<boolean>;
+  limit_login_options_authoritative(
+    now: number,
+    globalLimit: number,
+  ): Promise<boolean>;
   complete_passkey_authentication(
     userId: string,
   ): Promise<SessionIssueResult>;
@@ -139,11 +143,17 @@ type AuthenticateRecentEmail =
     "passkey.identity.authenticate_recent_email",
     { readonly cookieHeader: string | null },
   ];
-type LimitLoginOptions =
+type LimitLoginOptionsEdge =
   & Operation<boolean>
   & readonly [
-    "passkey.rate_limit.login_options",
+    "passkey.rate_limit.login_options_edge",
     { readonly clientKey: string },
+  ];
+type LimitLoginOptionsAuthoritative =
+  & Operation<boolean>
+  & readonly [
+    "passkey.rate_limit.login_options_authoritative",
+    { readonly globalLimit: number; readonly now: number },
   ];
 type CompletePasskeyAuthentication =
   & Operation<SessionIssueResult>
@@ -252,7 +262,9 @@ export type PasskeyIdentityCapability =
   | AuthenticateSession
   | CompletePasskeyAuthentication
   | CompletePasskeyStepUp;
-export type PasskeyRateLimitCapability = LimitLoginOptions;
+export type PasskeyRateLimitCapability =
+  | LimitLoginOptionsAuthoritative
+  | LimitLoginOptionsEdge;
 export type PasskeyRepositoryCapability =
   | ConsumeCeremony
   | DeletePasskey
@@ -307,12 +319,22 @@ export function authenticate_recent_email(
   ]);
 }
 
-export function limit_login_options(
+export function limit_login_options_edge(
   clientKey: string,
-): Effect<LimitLoginOptions, boolean> {
-  return Effect.send<LimitLoginOptions>([
-    "passkey.rate_limit.login_options",
+): Effect<LimitLoginOptionsEdge, boolean> {
+  return Effect.send<LimitLoginOptionsEdge>([
+    "passkey.rate_limit.login_options_edge",
     { clientKey },
+  ]);
+}
+
+export function limit_login_options_authoritative(
+  timestamp: number,
+  globalLimit: number,
+): Effect<LimitLoginOptionsAuthoritative, boolean> {
+  return Effect.send<LimitLoginOptionsAuthoritative>([
+    "passkey.rate_limit.login_options_authoritative",
+    { globalLimit, now: timestamp },
   ]);
 }
 
@@ -543,7 +565,10 @@ export function run_passkey_identity<requirements, output>(
 
 export function run_passkey_rate_limit<requirements, output>(
   effect: Effect<requirements, output>,
-  runtime: Pick<PasskeyRuntime, "limit_login_options">,
+  runtime: Pick<
+    PasskeyRuntime,
+    "limit_login_options_authoritative" | "limit_login_options_edge"
+  >,
 ): Effect<
   WithoutPasskeyRateLimitCapability<requirements> | Uses<AsTask>,
   output
@@ -555,11 +580,23 @@ export function run_passkey_rate_limit<requirements, output>(
   const [operation] = effect[1] as TaggedOperation;
 
   switch (operation) {
-    case "passkey.rate_limit.login_options": {
-      const [, input] = effect[1] as LimitLoginOptions;
+    case "passkey.rate_limit.login_options_edge": {
+      const [, input] = effect[1] as LimitLoginOptionsEdge;
       return run_as_task(
         effect,
-        () => runtime.limit_login_options(input.clientKey),
+        () => runtime.limit_login_options_edge(input.clientKey),
+        (program) => run_passkey_rate_limit(program, runtime),
+      );
+    }
+    case "passkey.rate_limit.login_options_authoritative": {
+      const [, input] = effect[1] as LimitLoginOptionsAuthoritative;
+      return run_as_task(
+        effect,
+        () =>
+          runtime.limit_login_options_authoritative(
+            input.now,
+            input.globalLimit,
+          ),
         (program) => run_passkey_rate_limit(program, runtime),
       );
     }

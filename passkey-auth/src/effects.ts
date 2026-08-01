@@ -5,12 +5,14 @@ import { CEREMONY_TTL_MS, type CeremonyType } from "./domain.ts";
 
 export type PasskeyPolicy = {
   readonly ceremonyTtlMs: number;
+  readonly globalLoginLimitPerMinute: number;
 };
 
 export const passkeyPolicy = reader<"passkey-policy", PasskeyPolicy>();
 
 export const defaultPasskeyPolicy: PasskeyPolicy = {
   ceremonyTtlMs: CEREMONY_TTL_MS,
+  globalLoginLimitPerMinute: 300,
 };
 
 export type PasskeyAuditEvent =

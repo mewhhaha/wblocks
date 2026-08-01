@@ -23,18 +23,30 @@ import type {
 
 export type EmailDeliveryResult =
   | readonly ["sent"]
-  | readonly ["failed", { readonly message: string }];
+  | readonly ["failed"];
 
 export type EmailLimitDecision = {
   readonly emailAllowed: boolean;
   readonly globalAllowed: boolean;
 };
 
-export type CheckEmailLimits =
+export type CheckEmailEdgeLimits =
   & Operation<EmailLimitDecision>
   & readonly [
-    "email.rate_limit.check",
+    "email.rate_limit.check_edge",
     { readonly emailHash: string },
+  ];
+
+export type CheckAuthoritativeEmailLimit =
+  & Operation<boolean>
+  & readonly [
+    "email.rate_limit.check_authoritative",
+    {
+      readonly emailHash: string;
+      readonly addressLimit: number;
+      readonly globalLimit: number;
+      readonly now: number;
+    },
   ];
 
 export type SendMagicLink =
@@ -44,6 +56,7 @@ export type SendMagicLink =
     {
       readonly email: string;
       readonly url: string;
+      readonly expiresInMs: number;
     },
   ];
 
@@ -102,7 +115,9 @@ export type EmailCapability =
   | EmailRateLimitCapability
   | EmailRepositoryCapability;
 
-export type EmailRateLimitCapability = CheckEmailLimits;
+export type EmailRateLimitCapability =
+  | CheckAuthoritativeEmailLimit
+  | CheckEmailEdgeLimits;
 export type EmailDeliveryCapability = SendMagicLink;
 export type EmailIdentityCapability = CompleteEmailAuthentication;
 export type EmailRepositoryCapability =
@@ -115,7 +130,17 @@ export type EmailRepositoryCapability =
 export type EmailRuntime = SystemRuntime & {
   limit_email_address(emailHash: string): Promise<boolean>;
   limit_email_global(): Promise<boolean>;
-  send_magic_link(email: string, url: string): Promise<EmailDeliveryResult>;
+  limit_email_authoritative(
+    emailHash: string,
+    now: number,
+    addressLimit: number,
+    globalLimit: number,
+  ): Promise<boolean>;
+  send_magic_link(
+    email: string,
+    url: string,
+    expiresInMs: number,
+  ): Promise<EmailDeliveryResult>;
   store_magic_link(magicLink: StoredMagicLink): Promise<void>;
   delete_magic_link(id: string): Promise<void>;
   consume_magic_link(
@@ -146,22 +171,40 @@ export function hash_secret(secret: string) {
   return sha256(secret);
 }
 
-export function check_email_limits(
+export function check_email_edge_limits(
   emailHash: string,
-): Effect<CheckEmailLimits, EmailLimitDecision> {
-  return Effect.send<CheckEmailLimits>([
-    "email.rate_limit.check",
+): Effect<CheckEmailEdgeLimits, EmailLimitDecision> {
+  return Effect.send<CheckEmailEdgeLimits>([
+    "email.rate_limit.check_edge",
     { emailHash },
+  ]);
+}
+
+export function check_authoritative_email_limit(
+  emailHash: string,
+  timestamp: number,
+  addressLimit: number,
+  globalLimit: number,
+): Effect<CheckAuthoritativeEmailLimit, boolean> {
+  return Effect.send<CheckAuthoritativeEmailLimit>([
+    "email.rate_limit.check_authoritative",
+    {
+      emailHash,
+      addressLimit,
+      globalLimit,
+      now: timestamp,
+    },
   ]);
 }
 
 export function send_magic_link(
   email: string,
   url: string,
+  expiresInMs: number,
 ): Effect<SendMagicLink, EmailDeliveryResult> {
   return Effect.send<SendMagicLink>([
     "email.delivery.send_magic_link",
-    { email, url },
+    { email, url, expiresInMs },
   ]);
 }
 
@@ -224,7 +267,9 @@ export function run_email_rate_limits<requirements, output>(
   effect: Effect<requirements, output>,
   runtime: Pick<
     EmailRuntime,
-    "limit_email_address" | "limit_email_global"
+    | "limit_email_address"
+    | "limit_email_authoritative"
+    | "limit_email_global"
   >,
 ): Effect<
   WithoutEmailRateLimitCapability<requirements> | Uses<AsTask>,
@@ -237,8 +282,8 @@ export function run_email_rate_limits<requirements, output>(
   const [operation] = effect[1] as TaggedOperation;
 
   switch (operation) {
-    case "email.rate_limit.check": {
-      const [, input] = effect[1] as CheckEmailLimits;
+    case "email.rate_limit.check_edge": {
+      const [, input] = effect[1] as CheckEmailEdgeLimits;
       const decision = Applicative.lift(
         (emailAllowed, globalAllowed): EmailLimitDecision => ({
           emailAllowed,
@@ -250,6 +295,20 @@ export function run_email_rate_limits<requirements, output>(
       return Effect.bind(
         Effect.lift(decision),
         (value) => run_email_rate_limits(effect[2](value), runtime),
+      );
+    }
+    case "email.rate_limit.check_authoritative": {
+      const [, input] = effect[1] as CheckAuthoritativeEmailLimit;
+      return run_as_task(
+        effect,
+        () =>
+          runtime.limit_email_authoritative(
+            input.emailHash,
+            input.now,
+            input.addressLimit,
+            input.globalLimit,
+          ),
+        (program) => run_email_rate_limits(program, runtime),
       );
     }
   }
@@ -278,7 +337,12 @@ export function run_email_delivery<requirements, output>(
       const [, input] = effect[1] as SendMagicLink;
       return run_as_task(
         effect,
-        () => runtime.send_magic_link(input.email, input.url),
+        () =>
+          runtime.send_magic_link(
+            input.email,
+            input.url,
+            input.expiresInMs,
+          ),
         (program) => run_email_delivery(program, runtime),
       );
     }

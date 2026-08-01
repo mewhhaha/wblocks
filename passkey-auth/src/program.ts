@@ -22,7 +22,8 @@ import {
   generate_authentication_options,
   generate_registration_options,
   get_or_create_user_handle,
-  limit_login_options,
+  limit_login_options_authoritative,
+  limit_login_options_edge,
   list_passkeys,
   now,
   type PasskeyCapability,
@@ -152,13 +153,25 @@ export function verify_registration_program(input: {
 
 export function login_options_program(clientKey: string) {
   return PasskeyProgram(function* () {
-    const allowed = yield* limit_login_options(clientKey);
+    const timestamp = yield* now();
+    const global_limit = yield* passkeyPolicy.asks(
+      (policy) => policy.globalLoginLimitPerMinute,
+    );
+    const edge_allowed = yield* limit_login_options_edge(clientKey);
 
-    if (!allowed) {
+    if (!edge_allowed) {
       return yield* fail<PasskeyFailure>(["rate_limited"]);
     }
 
-    const timestamp = yield* now();
+    const globally_allowed = yield* limit_login_options_authoritative(
+      timestamp,
+      global_limit,
+    );
+
+    if (!globally_allowed) {
+      return yield* fail<PasskeyFailure>(["rate_limited"]);
+    }
+
     const options = yield* generate_authentication_options(
       Nothing<readonly PasskeyRecord[]>(),
     );

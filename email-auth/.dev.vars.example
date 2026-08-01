@@ -1,0 +1,4 @@
+PUBLIC_ORIGIN="http://localhost"
+EMAIL_CALLBACK_URL="http://localhost/auth/callback"
+EMAIL_FROM_ADDRESS="auth@example.com"
+EMAIL_FROM_NAME="Blocks example"

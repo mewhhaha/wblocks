@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "lib": ["ESNext"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "types": [
+      "../../email-auth/worker-configuration.d.ts",
+      "../../identity/admin-configuration.d.ts",
+      "../../identity/email-issuer-configuration.d.ts",
+      "../../identity/passkey-issuer-configuration.d.ts",
+      "../../identity/worker-configuration.d.ts",
+      "../../passkey-auth/worker-configuration.d.ts",
+      "./worker-configuration.d.ts"
+    ]
+  },
+  "include": [
+    "../../email-auth/src/**/*.ts",
+    "../../email-auth/worker-configuration.d.ts",
+    "../../identity/src/**/*.ts",
+    "../../identity/admin-configuration.d.ts",
+    "../../identity/email-issuer-configuration.d.ts",
+    "../../identity/passkey-issuer-configuration.d.ts",
+    "../../identity/worker-configuration.d.ts",
+    "../../passkey-auth/src/**/*.ts",
+    "../../passkey-auth/worker-configuration.d.ts",
+    "src/worker.ts",
+    "worker-configuration.d.ts"
+  ]
+}

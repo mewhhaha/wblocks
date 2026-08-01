@@ -15,13 +15,25 @@
     "skipLibCheck": true,
     "strict": true,
     "types": [
+      "../email-auth/worker-configuration.d.ts",
       "../identity/worker-configuration.d.ts",
+      "../identity/admin-configuration.d.ts",
+      "../identity/email-issuer-configuration.d.ts",
+      "../identity/passkey-issuer-configuration.d.ts",
+      "../test-support/email/worker-configuration.d.ts",
       "./worker-configuration.d.ts"
     ]
   },
   "include": [
+    "../email-auth/src/**/*.ts",
+    "../email-auth/worker-configuration.d.ts",
     "../identity/src/**/*.ts",
     "../identity/worker-configuration.d.ts",
+    "../identity/admin-configuration.d.ts",
+    "../identity/email-issuer-configuration.d.ts",
+    "../identity/passkey-issuer-configuration.d.ts",
+    "../test-support/email/src/**/*.ts",
+    "../test-support/email/worker-configuration.d.ts",
     "src/**/*.ts",
     "test/**/*.ts",
     "worker-configuration.d.ts"

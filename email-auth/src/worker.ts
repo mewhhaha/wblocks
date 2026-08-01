@@ -1,6 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { ArrayT } from "@mewhhaha/typeclasses/array";
 import { Left } from "@mewhhaha/typeclasses/either";
+import { Just } from "@mewhhaha/typeclasses/maybe";
 import {
   Effect,
   Program,
@@ -18,12 +19,14 @@ import {
 } from "@mewhhaha/typeclasses/task";
 import { run_writer } from "@mewhhaha/typeclasses/writer";
 import { Applicative } from "@mewhhaha/typeclasses/typeclasses";
+import { parse_email } from "@blocks/identity/email";
 import {
   configuration_error,
-  parse_https_origin,
-  parse_https_url,
+  parse_application_origin,
+  parse_application_url,
   parse_non_empty,
 } from "typeclasses/configuration";
+import { resolve_allowed_origin } from "typeclasses/http";
 import { run_system_capabilities } from "typeclasses/system";
 import {
   route_request_reader,
@@ -31,7 +34,10 @@ import {
   select_route,
   type Router,
 } from "typeclasses/routing";
-import type { EmailAuthConfig } from "./domain.ts";
+import {
+  type EmailAuthConfig,
+  resolve_email_request_config,
+} from "./domain.ts";
 import {
   email_route,
   error_message,
@@ -74,6 +80,8 @@ import {
   type EmailPolicy,
 } from "./effects.ts";
 
+export { EmailRateLimiter } from "./rate-limiter.ts";
+
 type EmailRequestRequirements =
   | WithoutFails<EmailRequirements>
   | Router<EmailRoute>
@@ -86,7 +94,10 @@ export default class EmailAuthWorker extends WorkerEntrypoint<EmailEnv> {
     const url = new URL(request.url);
 
     try {
-      const config = email_auth_config(this.env);
+      const config = resolve_email_request_config(
+        email_auth_config(this.env),
+        request.headers.get("origin"),
+      );
       return await run_email_request(
         route_request(request, config),
         create_email_runtime(this.env),
@@ -177,10 +188,9 @@ function request_email_link(
     }
 
     if (outcome[1][0] === "rate_limited") {
-      return error_response(
+      return rate_limited_response(
         "rate_limited",
         "too many email authentication attempts",
-        429,
       );
     }
 
@@ -190,6 +200,15 @@ function request_email_link(
       503,
     );
   });
+}
+
+function rate_limited_response(
+  code: "rate_limited",
+  message: string,
+): Response {
+  const response = error_response(code, message, 429);
+  response.headers.set("retry-after", "60");
+  return response;
 }
 
 function verify_email_code(
@@ -286,8 +305,8 @@ function email_auth_config(env: EmailEnv): EmailAuthConfig {
       publicOrigin,
       emailCallbackUrl: callback.toString(),
     }),
-    parse_https_origin("PUBLIC_ORIGIN", env.PUBLIC_ORIGIN),
-    parse_https_url("EMAIL_CALLBACK_URL", env.EMAIL_CALLBACK_URL),
+    parse_application_origin("PUBLIC_ORIGIN", env.PUBLIC_ORIGIN),
+    parse_application_url("EMAIL_CALLBACK_URL", env.EMAIL_CALLBACK_URL),
   );
   const sender = Applicative.lift(
     (address, name) => ({ address, name }),
@@ -307,16 +326,29 @@ function email_auth_config(env: EmailEnv): EmailAuthConfig {
     throw configuration_error(parsed[1]);
   }
 
-  const callback = new URL(parsed[1].emailCallbackUrl);
+  const sender_address = parse_email(env.EMAIL_FROM_ADDRESS).value();
 
-  if (callback.origin === parsed[1].publicOrigin) {
+  if (sender_address[0] === "invalid") {
+    throw configuration_error(sender_address[1].map((issue) => ({
+      field: "EMAIL_FROM_ADDRESS",
+      message: issue.message,
+    })));
+  }
+
+  const callback = new URL(parsed[1].emailCallbackUrl);
+  const allowed_callback_origin = resolve_allowed_origin(
+    parsed[1].publicOrigin,
+    callback.origin,
+  ).value();
+
+  if (Just.is(allowed_callback_origin)) {
     return parsed[1];
   }
 
   throw configuration_error([{
     field: "EMAIL_CALLBACK_URL",
     message:
-      `must use PUBLIC_ORIGIN ${parsed[1].publicOrigin}, received ${env.EMAIL_CALLBACK_URL}`,
+      `must use PUBLIC_ORIGIN ${parsed[1].publicOrigin[1]}, received ${env.EMAIL_CALLBACK_URL}`,
   }]);
 }
 

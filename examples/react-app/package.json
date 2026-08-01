@@ -1,0 +1,26 @@
+{
+  "name": "@blocks/example-react",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --build && vite build",
+    "dev": "vite",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@blocks/email-auth": "workspace:*",
+    "@blocks/identity": "workspace:*",
+    "@blocks/passkey-auth": "workspace:*",
+    "@mewhhaha/typeclasses": "npm:@jsr/mewhhaha__typeclasses@0.8.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "typeclasses": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "1.47.0",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "@vitejs/plugin-react": "6.0.5",
+    "vite": "8.2.0"
+  }
+}

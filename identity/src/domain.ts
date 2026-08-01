@@ -5,6 +5,7 @@ import {
 import {
   type ValidationValue,
 } from "@mewhhaha/typeclasses/validation";
+import type { OriginPolicy } from "typeclasses/http";
 import type {
   AuthenticationMethod,
   Principal,
@@ -17,7 +18,7 @@ export const RECENT_AUTHENTICATION_MS = 10 * 60 * 1_000;
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1_000;
 
 export type IdentityConfig = {
-  readonly publicOrigin: string;
+  readonly publicOrigin: OriginPolicy;
 };
 
 export type UserStatus = "active" | "disabled";
@@ -71,7 +72,7 @@ export function parse_email(
     ]);
   }
 
-  const email = value.trim().toLowerCase();
+  const email = value.trim();
 
   if (email.length === 0) {
     return FieldValidation.Invalid([
@@ -109,7 +110,7 @@ export function parse_email(
     ]);
   }
 
-  return FieldValidation.Valid(email);
+  return FieldValidation.Valid(`${localPart}@${domain.toLowerCase()}`);
 }
 
 export function principal_from_record(value: SessionWithUser): Principal {

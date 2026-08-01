@@ -34,7 +34,10 @@ type CeremonyRow = {
   expires_at: number;
 };
 
-export function create_passkey_runtime(env: PasskeyEnv): PasskeyRuntime {
+export function create_passkey_runtime(
+  env: PasskeyEnv,
+  expected_origin: string = env.EXPECTED_ORIGIN,
+): PasskeyRuntime {
   return {
     now() {
       return Date.now();
@@ -58,26 +61,35 @@ export function create_passkey_runtime(env: PasskeyEnv): PasskeyRuntime {
     },
 
     async authenticate_session(cookieHeader) {
-      return await env.IDENTITY.authenticate_session(cookieHeader);
+      return await env.IDENTITY_VERIFIER.authenticate_session(cookieHeader);
     },
 
     async authenticate_recent_email(cookieHeader) {
-      return await env.IDENTITY.authenticate_recent_email(cookieHeader);
+      return await env.IDENTITY_VERIFIER.authenticate_recent_email(
+        cookieHeader,
+      );
     },
 
-    async limit_login_options(clientKey) {
-      const outcome = await env.PASSKEY_LOGIN_RATE_LIMIT.limit({
+    async limit_login_options_edge(clientKey) {
+      const edge_outcome = await env.PASSKEY_LOGIN_RATE_LIMIT.limit({
         key: clientKey,
       });
-      return outcome.success;
+      return edge_outcome.success;
+    },
+
+    async limit_login_options_authoritative(timestamp, globalLimit) {
+      const minute = Math.floor(timestamp / 60_000);
+      const limiter = env.PASSKEY_RATE_LIMITER.getByName(String(minute));
+      return await limiter.check_global_limit(globalLimit);
     },
 
     async complete_passkey_authentication(userId) {
-      return await env.IDENTITY.complete_passkey_authentication(userId);
+      return await env.IDENTITY_PASSKEY_ISSUER
+        .complete_passkey_authentication(userId);
     },
 
     async complete_passkey_step_up(input) {
-      return await env.IDENTITY.complete_passkey_step_up(input);
+      return await env.IDENTITY_PASSKEY_ISSUER.complete_passkey_step_up(input);
     },
 
     async get_or_create_user_handle(userId, proposedHandle, timestamp) {
@@ -261,7 +273,7 @@ export function create_passkey_runtime(env: PasskeyEnv): PasskeyRuntime {
           transports: [...passkey.transports],
         })),
         authenticatorSelection: {
-          residentKey: "preferred",
+          residentKey: "required",
           userVerification: "required",
         },
       });
@@ -272,7 +284,7 @@ export function create_passkey_runtime(env: PasskeyEnv): PasskeyRuntime {
         const verification = await verify_registration_response({
           response: input.response,
           expectedChallenge: input.challenge,
-          expectedOrigin: env.EXPECTED_ORIGIN,
+          expectedOrigin: expected_origin,
           expectedRPID: env.RP_ID,
           requireUserVerification: true,
         });
@@ -296,7 +308,11 @@ export function create_passkey_runtime(env: PasskeyEnv): PasskeyRuntime {
           deviceType: registration.credentialDeviceType,
           backedUp: registration.credentialBackedUp,
         };
-      } catch {
+      } catch (error) {
+        console.warn(JSON.stringify({
+          message: "passkey registration verification rejected",
+          error: error_name(error),
+        }));
         return null;
       }
     },
@@ -326,7 +342,7 @@ export function create_passkey_runtime(env: PasskeyEnv): PasskeyRuntime {
         const verification = await verify_authentication_response({
           response: input.response,
           expectedChallenge: input.challenge,
-          expectedOrigin: env.EXPECTED_ORIGIN,
+          expectedOrigin: expected_origin,
           expectedRPID: env.RP_ID,
           requireUserVerification: true,
           credential: {
@@ -346,7 +362,11 @@ export function create_passkey_runtime(env: PasskeyEnv): PasskeyRuntime {
           deviceType: verification.authenticationInfo.credentialDeviceType,
           backedUp: verification.authenticationInfo.credentialBackedUp,
         };
-      } catch {
+      } catch (error) {
+        console.warn(JSON.stringify({
+          message: "passkey authentication verification rejected",
+          error: error_name(error),
+        }));
         return null;
       }
     },
@@ -402,6 +422,14 @@ function passkey_record(row: PasskeyRow): PasskeyRecord {
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at,
   };
+}
+
+function error_name(error: unknown): string {
+  if (error instanceof Error) {
+    return error.name;
+  }
+
+  return typeof error;
 }
 
 function is_authenticator_transport(

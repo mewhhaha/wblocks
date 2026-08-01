@@ -16,8 +16,18 @@
     "strict": true,
     "types": [
       "@cloudflare/vitest-pool-workers/types",
+      "./admin-configuration.d.ts",
+      "./email-issuer-configuration.d.ts",
+      "./passkey-issuer-configuration.d.ts",
       "./worker-configuration.d.ts"
     ]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "worker-configuration.d.ts"]
+  "include": [
+    "admin-configuration.d.ts",
+    "email-issuer-configuration.d.ts",
+    "passkey-issuer-configuration.d.ts",
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "worker-configuration.d.ts"
+  ]
 }

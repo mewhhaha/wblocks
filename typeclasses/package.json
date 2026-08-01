@@ -11,6 +11,6 @@
     "./validation": "./src/validation.ts"
   },
   "dependencies": {
-    "@mewhhaha/typeclasses": "npm:@jsr/mewhhaha__typeclasses@0.7.3"
+    "@mewhhaha/typeclasses": "npm:@jsr/mewhhaha__typeclasses@0.8.0"
   }
 }
