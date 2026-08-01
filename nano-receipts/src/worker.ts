@@ -12,6 +12,7 @@ import type {
 } from "./contracts.ts";
 import { parse_create_payment_intent } from "./domain.ts";
 import { run_receipt_program } from "./execution.ts";
+import type { ReceiptAuditEvent } from "./effects.ts";
 import {
   create_payment_intent_program,
   get_payment_intent_program,
@@ -165,7 +166,7 @@ function execute<result>(
   });
 }
 
-function emit_receipt_audit(events: readonly unknown[]): void {
+function emit_receipt_audit(events: readonly ReceiptAuditEvent[]): void {
   for (const event of events) {
     console.log(JSON.stringify(event));
   }

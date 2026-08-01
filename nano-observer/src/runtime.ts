@@ -1,19 +1,19 @@
 import { Left } from "@mewhhaha/typeclasses/either";
-import type { ObserverRuntime } from "./capabilities.ts";
+import type {
+  ObserverRuntime,
+  ReconciliationStateRuntime,
+  WebSocketRuntime,
+} from "./capabilities.ts";
 import {
   decode_block_observations,
   decode_node_version,
   decode_receivable_sends,
 } from "./domain.ts";
-
-export type ObserverStateRuntime = Pick<
-  ObserverRuntime,
-  "load_reconciliation_cursor" | "store_reconciliation_cursor" | "sync_subscription"
->;
+import type { ObserverAuditEvent } from "./effects.ts";
 
 export function create_observer_runtime(
   env: NanoObserverEnv,
-  state: ObserverStateRuntime,
+  durable_object: ReconciliationStateRuntime & WebSocketRuntime,
 ): ObserverRuntime {
   return {
     async list_receipt_watches(cursor) {
@@ -76,9 +76,9 @@ export function create_observer_runtime(
       return decoded[1];
     },
 
-    load_reconciliation_cursor: state.load_reconciliation_cursor,
-    store_reconciliation_cursor: state.store_reconciliation_cursor,
-    sync_subscription: state.sync_subscription,
+    load_reconciliation_cursor: durable_object.load_reconciliation_cursor,
+    store_reconciliation_cursor: durable_object.store_reconciliation_cursor,
+    sync_subscription: durable_object.sync_subscription,
   };
 }
 
@@ -147,7 +147,7 @@ async function read_bounded_json(response: Response, limit: number): Promise<unk
   }
 }
 
-export function emit_observer_audit(events: readonly unknown[]): void {
+export function emit_observer_audit(events: readonly ObserverAuditEvent[]): void {
   for (const event of events) {
     console.log(JSON.stringify(event));
   }
