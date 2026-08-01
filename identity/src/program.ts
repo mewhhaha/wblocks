@@ -1,11 +1,12 @@
 import { Program, type Uses } from "@mewhhaha/typeclasses/effects";
 import { fail, type Fails } from "@mewhhaha/typeclasses/except";
-import type { SystemCapability } from "typeclasses/system";
 import {
   Just,
   Nothing,
   type MaybeValue,
 } from "@mewhhaha/typeclasses/maybe";
+import { Invalid } from "@mewhhaha/typeclasses/validation";
+import type { SystemCapability } from "typeclasses/system";
 import {
   create_session,
   delete_user,
@@ -70,14 +71,15 @@ export function complete_email_authentication_program(emailInput: unknown) {
   return IdentityProgram(function* () {
     const parsed = parse_email(emailInput).value();
 
-    if (parsed[0] === "invalid") {
+    if (Invalid.is(parsed)) {
       return yield* fail<IdentityFailure>(["invalid_identity"]);
     }
 
+    const [, email] = parsed;
     const timestamp = yield* now();
     const proposedUserId = yield* random_id();
     const user = yield* get_or_create_user(
-      parsed[1],
+      email,
       proposedUserId,
       timestamp,
     );

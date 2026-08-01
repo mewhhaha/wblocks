@@ -11,6 +11,7 @@ import {
 } from "@mewhhaha/typeclasses/except";
 import { run_reader } from "@mewhhaha/typeclasses/reader";
 import { run_task } from "@mewhhaha/typeclasses/task";
+import { Invalid } from "@mewhhaha/typeclasses/validation";
 import { run_writer } from "@mewhhaha/typeclasses/writer";
 import {
   configuration_error,
@@ -293,11 +294,13 @@ function identity_config(env: IdentityEnv): IdentityConfig {
     env.PUBLIC_ORIGIN,
   ).value();
 
-  if (parsed[0] === "invalid") {
-    throw configuration_error(parsed[1]);
+  if (Invalid.is(parsed)) {
+    const [, issues] = parsed;
+    throw configuration_error(issues);
   }
 
-  return { publicOrigin: parsed[1] };
+  const [, public_origin] = parsed;
+  return { publicOrigin: public_origin };
 }
 
 function unauthenticated(): Response {

@@ -1,4 +1,7 @@
-import type { ValidationValue } from "@mewhhaha/typeclasses/validation";
+import {
+  Invalid,
+  type ValidationValue,
+} from "@mewhhaha/typeclasses/validation";
 import {
   FieldValidation,
   type FieldIssue,
@@ -12,25 +15,28 @@ export function parse_application_origin(
   const parsed = parse_url(field, value);
   const outcome = parsed.value();
 
-  if (outcome[0] === "invalid") {
-    return FieldValidation.Invalid(outcome[1]);
+  if (Invalid.is(outcome)) {
+    const [, issues] = outcome;
+    return FieldValidation.Invalid(issues);
   }
 
-  if (outcome[1].origin !== value) {
+  const [, url] = outcome;
+
+  if (url.origin !== value) {
     return FieldValidation.Invalid([{
       field,
       message: `must be an origin, received ${value}`,
     }]);
   }
 
-  if (outcome[1].protocol === "https:") {
-    return FieldValidation.Valid(["exact", outcome[1].origin]);
+  if (url.protocol === "https:") {
+    return FieldValidation.Valid(["exact", url.origin]);
   }
 
   if (
-    outcome[1].protocol === "http:" &&
-    outcome[1].hostname === "localhost" &&
-    outcome[1].port === ""
+    url.protocol === "http:" &&
+    url.hostname === "localhost" &&
+    url.port === ""
   ) {
     return FieldValidation.Valid(["localhost", "http://localhost"]);
   }
@@ -49,18 +55,20 @@ export function parse_application_url(
   const parsed = parse_url(field, value);
   const outcome = parsed.value();
 
-  if (outcome[0] === "invalid") {
+  if (Invalid.is(outcome)) {
     return parsed;
   }
 
-  if (outcome[1].protocol === "https:") {
+  const [, url] = outcome;
+
+  if (url.protocol === "https:") {
     return parsed;
   }
 
   if (
-    outcome[1].protocol === "http:" &&
-    outcome[1].hostname === "localhost" &&
-    outcome[1].port === ""
+    url.protocol === "http:" &&
+    url.hostname === "localhost" &&
+    url.port === ""
   ) {
     return parsed;
   }
