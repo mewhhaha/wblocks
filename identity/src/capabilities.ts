@@ -1,7 +1,7 @@
 import {
   Effect,
+  has_tag,
   type Operation,
-  type TaggedOperation,
   type Uses,
 } from "@mewhhaha/typeclasses/effects";
 import type { MaybeValue } from "@mewhhaha/typeclasses/maybe";
@@ -409,51 +409,40 @@ export function run_identity_users<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
+  if (has_tag(effect[1], "identity.repository.get_or_create_user")) {
+    const input = effect[1][1] as GetOrCreateUser[1];
+    return run_as_task(
+      effect,
+      () => runtime.get_or_create_user(input.email, input.proposedId, input.now),
+      (program) => run_identity_users(program, runtime),
+    );
+  }
 
-  switch (operation) {
-    case "identity.repository.get_or_create_user": {
-      const [, input] = effect[1] as GetOrCreateUser;
-      return run_as_task(
-        effect,
-        () =>
-          runtime.get_or_create_user(
-            input.email,
-            input.proposedId,
-            input.now,
-          ),
-        (program) => run_identity_users(program, runtime),
-      );
-    }
-    case "identity.repository.get_user": {
-      const [, input] = effect[1] as GetUser;
-      return run_nullable_as_task(
-        effect,
-        () => runtime.get_user(input.id),
-        (program) => run_identity_users(program, runtime),
-      );
-    }
-    case "identity.repository.delete_user": {
-      const [, input] = effect[1] as DeleteUser;
-      return run_as_task(
-        effect,
-        () =>
-          runtime.delete_user(
-            input.userId,
-            input.event,
-            input.occurredAt,
-          ),
-        (program) => run_identity_users(program, runtime),
-      );
-    }
-    case "identity.repository.set_user_status": {
-      const [, input] = effect[1] as SetUserStatus;
-      return run_as_task(
-        effect,
-        () => runtime.set_user_status(input.userId, input.status, input.now),
-        (program) => run_identity_users(program, runtime),
-      );
-    }
+  if (has_tag(effect[1], "identity.repository.get_user")) {
+    const input = effect[1][1] as GetUser[1];
+    return run_nullable_as_task(
+      effect,
+      () => runtime.get_user(input.id),
+      (program) => run_identity_users(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "identity.repository.delete_user")) {
+    const input = effect[1][1] as DeleteUser[1];
+    return run_as_task(
+      effect,
+      () => runtime.delete_user(input.userId, input.event, input.occurredAt),
+      (program) => run_identity_users(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "identity.repository.set_user_status")) {
+    const input = effect[1][1] as SetUserStatus[1];
+    return run_as_task(
+      effect,
+      () => runtime.set_user_status(input.userId, input.status, input.now),
+      (program) => run_identity_users(program, runtime),
+    );
   }
 
   return Effect.suspend(
@@ -481,73 +470,63 @@ export function run_identity_sessions<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
+  if (has_tag(effect[1], "identity.repository.create_session")) {
+    const input = effect[1][1] as CreateSession[1];
+    return run_nullable_as_task(
+      effect,
+      () => runtime.create_session(input.session),
+      (program) => run_identity_sessions(program, runtime),
+    );
+  }
 
-  switch (operation) {
-    case "identity.repository.create_session": {
-      const [, input] = effect[1] as CreateSession;
-      return run_nullable_as_task(
-        effect,
-        () => runtime.create_session(input.session),
-        (program) => run_identity_sessions(program, runtime),
-      );
-    }
-    case "identity.repository.replace_session": {
-      const [, input] = effect[1] as ReplaceSession;
-      return run_nullable_as_task(
-        effect,
-        () =>
-          runtime.replace_session(
-            input.previousSessionId,
-            input.userId,
-            input.replacement,
-            input.revokedAt,
-          ),
-        (program) => run_identity_sessions(program, runtime),
-      );
-    }
-    case "identity.repository.find_session": {
-      const [, input] = effect[1] as FindSession;
-      return run_nullable_as_task(
-        effect,
-        () => runtime.find_session(input.tokenHash, input.now),
-        (program) => run_identity_sessions(program, runtime),
-      );
-    }
-    case "identity.repository.find_session_by_id": {
-      const [, input] = effect[1] as FindSessionById;
-      return run_nullable_as_task(
-        effect,
-        () =>
-          runtime.find_session_by_id(
-            input.sessionId,
-            input.userId,
-            input.now,
-          ),
-        (program) => run_identity_sessions(program, runtime),
-      );
-    }
-    case "identity.repository.revoke_session": {
-      const [, input] = effect[1] as RevokeSession;
-      return run_as_task(
-        effect,
-        () =>
-          runtime.revoke_session(
-            input.sessionId,
-            input.userId,
-            input.revokedAt,
-          ),
-        (program) => run_identity_sessions(program, runtime),
-      );
-    }
-    case "identity.repository.revoke_user_sessions": {
-      const [, input] = effect[1] as RevokeUserSessions;
-      return run_as_task(
-        effect,
-        () => runtime.revoke_user_sessions(input.userId, input.revokedAt),
-        (program) => run_identity_sessions(program, runtime),
-      );
-    }
+  if (has_tag(effect[1], "identity.repository.replace_session")) {
+    const input = effect[1][1] as ReplaceSession[1];
+    return run_nullable_as_task(
+      effect,
+      () => runtime.replace_session(
+        input.previousSessionId,
+        input.userId,
+        input.replacement,
+        input.revokedAt,
+      ),
+      (program) => run_identity_sessions(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "identity.repository.find_session")) {
+    const input = effect[1][1] as FindSession[1];
+    return run_nullable_as_task(
+      effect,
+      () => runtime.find_session(input.tokenHash, input.now),
+      (program) => run_identity_sessions(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "identity.repository.find_session_by_id")) {
+    const input = effect[1][1] as FindSessionById[1];
+    return run_nullable_as_task(
+      effect,
+      () => runtime.find_session_by_id(input.sessionId, input.userId, input.now),
+      (program) => run_identity_sessions(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "identity.repository.revoke_session")) {
+    const input = effect[1][1] as RevokeSession[1];
+    return run_as_task(
+      effect,
+      () => runtime.revoke_session(input.sessionId, input.userId, input.revokedAt),
+      (program) => run_identity_sessions(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "identity.repository.revoke_user_sessions")) {
+    const input = effect[1][1] as RevokeUserSessions[1];
+    return run_as_task(
+      effect,
+      () => runtime.revoke_user_sessions(input.userId, input.revokedAt),
+      (program) => run_identity_sessions(program, runtime),
+    );
   }
 
   return Effect.suspend(
@@ -573,39 +552,39 @@ export function run_identity_outbox<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
+  if (has_tag(effect[1], "identity.repository.list_pending_user_events")) {
+    return run_as_task(
+      effect,
+      () => runtime.list_pending_user_events(),
+      (program) => run_identity_outbox(program, runtime),
+    );
+  }
 
-  switch (operation) {
-    case "identity.repository.list_pending_user_events":
-      return run_as_task(
-        effect,
-        () => runtime.list_pending_user_events(),
-        (program) => run_identity_outbox(program, runtime),
-      );
-    case "identity.repository.record_event_attempt": {
-      const [, input] = effect[1] as RecordEventAttempt;
-      return run_as_task(
-        effect,
-        () => runtime.record_event_attempt(input.eventId),
-        (program) => run_identity_outbox(program, runtime),
-      );
-    }
-    case "identity.repository.mark_event_delivered": {
-      const [, input] = effect[1] as MarkEventDelivered;
-      return run_as_task(
-        effect,
-        () => runtime.mark_event_delivered(input.eventId, input.deliveredAt),
-        (program) => run_identity_outbox(program, runtime),
-      );
-    }
-    case "identity.repository.purge_expired": {
-      const [, input] = effect[1] as PurgeExpired;
-      return run_as_task(
-        effect,
-        () => runtime.purge_expired(input.now),
-        (program) => run_identity_outbox(program, runtime),
-      );
-    }
+  if (has_tag(effect[1], "identity.repository.record_event_attempt")) {
+    const input = effect[1][1] as RecordEventAttempt[1];
+    return run_as_task(
+      effect,
+      () => runtime.record_event_attempt(input.eventId),
+      (program) => run_identity_outbox(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "identity.repository.mark_event_delivered")) {
+    const input = effect[1][1] as MarkEventDelivered[1];
+    return run_as_task(
+      effect,
+      () => runtime.mark_event_delivered(input.eventId, input.deliveredAt),
+      (program) => run_identity_outbox(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "identity.repository.purge_expired")) {
+    const input = effect[1][1] as PurgeExpired[1];
+    return run_as_task(
+      effect,
+      () => runtime.purge_expired(input.now),
+      (program) => run_identity_outbox(program, runtime),
+    );
   }
 
   return Effect.suspend(
@@ -625,17 +604,13 @@ export function run_identity_events<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
-
-  switch (operation) {
-    case "identity.events.publish_user_deleted": {
-      const [, input] = effect[1] as PublishUserEvent;
-      return run_as_task(
-        effect,
-        () => runtime.publish_user_event(input.event),
-        (program) => run_identity_events(program, runtime),
-      );
-    }
+  if (has_tag(effect[1], "identity.events.publish_user_deleted")) {
+    const input = effect[1][1] as PublishUserEvent[1];
+    return run_as_task(
+      effect,
+      () => runtime.publish_user_event(input.event),
+      (program) => run_identity_events(program, runtime),
+    );
   }
 
   return Effect.suspend(
