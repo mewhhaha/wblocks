@@ -22,6 +22,7 @@ import {
 } from "@mewhhaha/typeclasses/task";
 import { run_writer } from "@mewhhaha/typeclasses/writer";
 import { Applicative } from "@mewhhaha/typeclasses/typeclasses";
+import { Invalid } from "@mewhhaha/typeclasses/validation";
 import {
   configuration_error,
   parse_application_origin,
@@ -248,16 +249,18 @@ function verify_registration(request: Request) {
 
     const parsed = parse_registration_verification(body).value();
 
-    if (parsed[0] === "invalid") {
-      return validation_response(parsed[1]);
+    if (Invalid.is(parsed)) {
+      const [, issues] = parsed;
+      return validation_response(issues);
     }
 
+    const [, verification] = parsed;
     const outcome = (
       yield* run_except(verify_registration_program({
         cookieHeader: request.headers.get("cookie"),
-        ceremonyId: parsed[1].ceremonyId,
-        name: parsed[1].name,
-        response: parsed[1].response,
+        ceremonyId: verification.ceremonyId,
+        name: verification.name,
+        response: verification.response,
       }))
     ).value();
     return verification_response(outcome);
@@ -289,14 +292,16 @@ function verify_login(request: Request) {
 
     const parsed = parse_authentication_verification(body).value();
 
-    if (parsed[0] === "invalid") {
-      return validation_response(parsed[1]);
+    if (Invalid.is(parsed)) {
+      const [, issues] = parsed;
+      return validation_response(issues);
     }
 
+    const [, verification] = parsed;
     const outcome = (
       yield* run_except(verify_login_program({
-        ceremonyId: parsed[1].ceremonyId,
-        response: parsed[1].response,
+        ceremonyId: verification.ceremonyId,
+        response: verification.response,
       }))
     ).value();
     return verification_response(outcome);
@@ -324,15 +329,17 @@ function verify_step_up(request: Request) {
 
     const parsed = parse_authentication_verification(body).value();
 
-    if (parsed[0] === "invalid") {
-      return validation_response(parsed[1]);
+    if (Invalid.is(parsed)) {
+      const [, issues] = parsed;
+      return validation_response(issues);
     }
 
+    const [, verification] = parsed;
     const outcome = (
       yield* run_except(verify_step_up_program({
         cookieHeader: request.headers.get("cookie"),
-        ceremonyId: parsed[1].ceremonyId,
-        response: parsed[1].response,
+        ceremonyId: verification.ceremonyId,
+        response: verification.response,
       }))
     ).value();
     return verification_response(outcome);
@@ -368,15 +375,17 @@ function rename_passkey(
 
     const parsed = parse_rename_request(body).value();
 
-    if (parsed[0] === "invalid") {
-      return validation_response(parsed[1]);
+    if (Invalid.is(parsed)) {
+      const [, issues] = parsed;
+      return validation_response(issues);
     }
 
+    const [, name] = parsed;
     const outcome = (
       yield* run_except(rename_passkey_program({
         cookieHeader: request.headers.get("cookie"),
         id,
-        name: parsed[1],
+        name,
       }))
     ).value();
 
@@ -564,20 +573,22 @@ function passkey_config(env: PasskeyEnv): PasskeyConfig {
     parse_non_empty("RP_NAME", env.RP_NAME),
   ).value();
 
-  if (parsed[0] === "invalid") {
-    throw configuration_error(parsed[1]);
+  if (Invalid.is(parsed)) {
+    const [, issues] = parsed;
+    throw configuration_error(issues);
   }
 
-  const origin_url = new URL(parsed[1].origin[1]);
+  const [, config] = parsed;
+  const origin_url = new URL(config.origin[1]);
 
-  if (origin_url.hostname === parsed[1].rp_id) {
-    return { origin: parsed[1].origin };
+  if (origin_url.hostname === config.rp_id) {
+    return { origin: config.origin };
   }
 
   throw configuration_error([{
     field: "RP_ID",
     message:
-      `${parsed[1].rp_id} does not match origin hostname ${origin_url.hostname}`,
+      `${config.rp_id} does not match origin hostname ${origin_url.hostname}`,
   }]);
 }
 
