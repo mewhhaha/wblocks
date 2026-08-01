@@ -214,14 +214,20 @@ export class NanoNodeObserver extends DurableObject<NanoObserverEnv> {
       this.ctx.waitUntil(this.receive_socket_message(socket, accounts, event));
     });
     socket.addEventListener("close", () => {
-      this.clear_socket(socket);
+      if (!this.clear_socket(socket)) {
+        return;
+      }
+
       this.reconnect_attempts += 1;
       this.ctx.waitUntil(this.ctx.storage.setAlarm(
         Date.now() + reconnect_delay_ms(this.reconnect_attempts),
       ));
     });
     socket.addEventListener("error", () => {
-      this.clear_socket(socket);
+      if (!this.clear_socket(socket)) {
+        return;
+      }
+
       this.reconnect_attempts += 1;
       this.ctx.waitUntil(this.ctx.storage.setAlarm(
         Date.now() + reconnect_delay_ms(this.reconnect_attempts),
@@ -295,17 +301,23 @@ export class NanoNodeObserver extends DurableObject<NanoObserverEnv> {
     );
   }
 
-  private clear_socket(socket: WebSocket): void {
+  private clear_socket(socket: WebSocket): boolean {
+    let cleared = false;
+
     if (this.active_socket === socket) {
       this.active_socket = null;
       this.active_socket_opened_at = 0;
+      cleared = true;
     }
 
     if (this.pending_socket === socket) {
       this.pending_socket = null;
       this.pending_socket_opened_at = 0;
       this.pending_subscription_id = null;
+      cleared = true;
     }
+
+    return cleared;
   }
 
   private state_row(): ObserverStateRow {
