@@ -10,6 +10,7 @@ import type { ReceiptRepositoryRuntime } from "../src/capabilities.ts";
 import { create_stored_intent } from "../src/domain.ts";
 import { run_receipt_program } from "../src/execution.ts";
 import {
+  create_payment_intent_program,
   record_confirmed_send_program,
   type ReceiptRequirements,
 } from "../src/program.ts";
@@ -19,6 +20,22 @@ const account =
 const ReceiptPropertyProgram = Program.scope<ReceiptRequirements>();
 
 describe("Nano receipt programs", () => {
+  it("rejects an expiration whose late-payment window exceeds the date range", async () => {
+    const controlled = controlled_runtime();
+    const execution = await run_receipt_program(
+      create_payment_intent_program({
+        idempotencyKey: "maximum-date",
+        externalReference: "order",
+        destinationAccount: account,
+        expectedAmountRaw: "1",
+        expiresAt: Date.parse("+275760-09-13T00:00:00.000Z"),
+      }),
+      controlled.runtime,
+    );
+
+    expect(execution.outcome).toEqual(["Left", ["invalid_expiration"]]);
+  });
+
   it("records every generated confirmation hash at most once", async () => {
     const report = await check_effect({
       arbitrary: integer_arbitrary({ min: 1, max: 1_000_000 }),

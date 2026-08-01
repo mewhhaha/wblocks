@@ -42,6 +42,7 @@ export type ReceiptRequirements =
   | Uses<typeof receiptPolicy>;
 
 const ReceiptProgram = Program.scope<ReceiptRequirements>();
+const maximum_timestamp_ms = 8_640_000_000_000_000;
 
 export type RecordConfirmedSendResult =
   | { readonly status: "completed" }
@@ -61,13 +62,15 @@ export function create_payment_intent_program(request: ParsedCreatePaymentIntent
       expires_at = request.expiresAt;
     }
 
-    if (expires_at <= timestamp) {
-      return yield* fail<ReceiptFailure>(["invalid_expiration"]);
-    }
-
     const watch_after_expiration_ms = yield* receiptPolicy.asks(
       (policy) => policy.latePaymentWatchMs,
     );
+
+    if (expires_at <= timestamp
+      || expires_at > maximum_timestamp_ms - watch_after_expiration_ms) {
+      return yield* fail<ReceiptFailure>(["invalid_expiration"]);
+    }
+
     const intent_id = yield* random_id();
     const intent = create_stored_intent(
       intent_id,
