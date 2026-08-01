@@ -19,6 +19,7 @@ import {
 } from "@mewhhaha/typeclasses/task";
 import { run_writer } from "@mewhhaha/typeclasses/writer";
 import { Applicative } from "@mewhhaha/typeclasses/typeclasses";
+import { Invalid } from "@mewhhaha/typeclasses/validation";
 import { parse_email } from "@blocks/identity/email";
 import {
   configuration_error,
@@ -175,19 +176,23 @@ function request_email_link(
 
     const parsed = parse_email_request(body[1]).value();
 
-    if (parsed[0] === "invalid") {
-      return validation_response(parsed[1]);
+    if (Invalid.is(parsed)) {
+      const [, issues] = parsed;
+      return validation_response(issues);
     }
 
+    const [, email] = parsed;
     const outcome = (
-      yield* run_except(request_email_link_program(parsed[1]))
+      yield* run_except(request_email_link_program(email))
     ).value();
 
     if (!Left.is(outcome)) {
       return no_content();
     }
 
-    if (outcome[1][0] === "rate_limited") {
+    const [, failure] = outcome;
+
+    if (failure[0] === "rate_limited") {
       return rate_limited_response(
         "rate_limited",
         "too many email authentication attempts",
@@ -234,7 +239,7 @@ function verify_email_code(
 
     const parsed = parse_code_request(body[1]).value();
 
-    if (parsed[0] === "invalid") {
+    if (Invalid.is(parsed)) {
       return error_response(
         "invalid_or_expired_code",
         "email authentication code is invalid or expired",
@@ -242,19 +247,23 @@ function verify_email_code(
       );
     }
 
+    const [, code] = parsed;
     const outcome = (
-      yield* run_except(verify_email_code_program(parsed[1]))
+      yield* run_except(verify_email_code_program(code))
     ).value();
 
     if (!Left.is(outcome)) {
+      const [, authentication] = outcome;
       return json_response(
-        { principal: outcome[1].principal },
+        { principal: authentication.principal },
         200,
-        outcome[1].setCookie,
+        authentication.setCookie,
       );
     }
 
-    if (outcome[1][0] === "invalid_code") {
+    const [, failure] = outcome;
+
+    if (failure[0] === "invalid_code") {
       return error_response(
         "invalid_or_expired_code",
         "email authentication code is invalid or expired",
@@ -322,27 +331,30 @@ function email_auth_config(env: EmailEnv): EmailAuthConfig {
     sender,
   ).value();
 
-  if (parsed[0] === "invalid") {
-    throw configuration_error(parsed[1]);
+  if (Invalid.is(parsed)) {
+    const [, issues] = parsed;
+    throw configuration_error(issues);
   }
 
   const sender_address = parse_email(env.EMAIL_FROM_ADDRESS).value();
 
-  if (sender_address[0] === "invalid") {
-    throw configuration_error(sender_address[1].map((issue) => ({
+  if (Invalid.is(sender_address)) {
+    const [, issues] = sender_address;
+    throw configuration_error(issues.map((issue) => ({
       field: "EMAIL_FROM_ADDRESS",
       message: issue.message,
     })));
   }
 
-  const callback = new URL(parsed[1].emailCallbackUrl);
+  const [, config] = parsed;
+  const callback = new URL(config.emailCallbackUrl);
   const allowed_callback_origin = resolve_allowed_origin(
-    parsed[1].publicOrigin,
+    config.publicOrigin,
     callback.origin,
   ).value();
 
   if (Just.is(allowed_callback_origin)) {
-    return parsed[1];
+    return config;
   }
 
   throw configuration_error([{
