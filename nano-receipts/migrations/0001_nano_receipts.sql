@@ -14,7 +14,7 @@ CREATE TABLE payment_intents (
 );
 
 CREATE INDEX payment_intents_watch
-ON payment_intents (watch_until, destination_account);
+ON payment_intents (destination_account, watch_until);
 
 CREATE TABLE confirmed_sends (
   block_hash TEXT PRIMARY KEY,
