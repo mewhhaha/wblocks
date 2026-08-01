@@ -90,9 +90,6 @@ importers:
 
   nano-observer:
     dependencies:
-      '@blocks/nano-receipts':
-        specifier: workspace:*
-        version: link:../nano-receipts
       '@mewhhaha/typeclasses':
         specifier: npm:@jsr/mewhhaha__typeclasses@0.8.0
         version: '@jsr/mewhhaha__typeclasses@0.8.0'

@@ -1,4 +1,4 @@
-# wblocks: authentication building blocks for Cloudflare Workers
+# wblocks: building blocks for Cloudflare Workers
 
 This repository contains authentication and Nano payment Workers that can be
 copied into an application. The authentication deployments are:
