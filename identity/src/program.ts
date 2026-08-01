@@ -101,7 +101,8 @@ export function complete_passkey_authentication_program(userId: string) {
       return yield* fail<IdentityFailure>(["user_unavailable"]);
     }
 
-    return yield* issue_session(user[1], "passkey");
+    const [, stored_user] = user;
+    return yield* issue_session(stored_user, "passkey");
   });
 }
 
@@ -126,6 +127,7 @@ export function complete_passkey_step_up_program(input: {
       return yield* fail<IdentityFailure>(["user_unavailable"]);
     }
 
+    const [, current_record] = current;
     const replacementId = yield* random_id();
     const replacementToken = yield* random_token();
     const tokenHash = yield* hash_secret(replacementToken);
@@ -134,16 +136,16 @@ export function complete_passkey_step_up_program(input: {
     );
     const replacement: StoredSession = {
       id: replacementId,
-      userId: current[1].user.id,
+      userId: current_record.user.id,
       tokenHash,
       createdAt: timestamp,
       expiresAt: timestamp + sessionTtlMs,
-      emailVerifiedAt: current[1].session.emailVerifiedAt,
+      emailVerifiedAt: current_record.session.emailVerifiedAt,
       passkeyVerifiedAt: timestamp,
     };
     const session = yield* replace_session(
-      current[1].session.id,
-      current[1].user.id,
+      current_record.session.id,
+      current_record.user.id,
       replacement,
       timestamp,
     );
@@ -154,15 +156,16 @@ export function complete_passkey_step_up_program(input: {
       return yield* fail<IdentityFailure>(["user_unavailable"]);
     }
 
+    const [, replacement_session] = session_record;
     yield* identityAudit.tell(identity_audit_output({
       type: "identity.session_issued",
-      userId: current[1].user.id,
+      userId: current_record.user.id,
       method: "passkey",
     }));
 
     return issued_session(
-      current[1].user,
-      session_record[1],
+      current_record.user,
+      replacement_session,
       replacementToken,
     );
   });
@@ -207,8 +210,13 @@ export function logout_program(cookieHeader: string | null) {
       return;
     }
 
+    const [, authenticated_record] = record;
     const timestamp = yield* now();
-    yield* revoke_session(record[1].session.id, record[1].user.id, timestamp);
+    yield* revoke_session(
+      authenticated_record.session.id,
+      authenticated_record.user.id,
+      timestamp,
+    );
   });
 }
 
@@ -272,8 +280,9 @@ export function delete_user_by_id_program(userId: string) {
       return yield* fail<IdentityFailure>(["not_found"]);
     }
 
+    const [, stored_user] = user;
     const timestamp = yield* now();
-    const deleted = yield* delete_user_record(user[1], timestamp);
+    const deleted = yield* delete_user_record(stored_user, timestamp);
 
     if (!deleted) {
       return yield* fail<IdentityFailure>(["not_found"]);
@@ -281,7 +290,7 @@ export function delete_user_by_id_program(userId: string) {
 
     yield* identityAudit.tell(identity_audit_output({
       type: "identity.user_deleted",
-      userId: user[1].id,
+      userId: stored_user.id,
     }));
   });
 }
@@ -327,7 +336,8 @@ function authenticate_record(cookieHeader: string | null) {
       return Nothing<SessionWithUser>();
     }
 
-    const tokenHash = yield* hash_secret(token[1]);
+    const [, session_token] = token;
+    const tokenHash = yield* hash_secret(session_token);
     const timestamp = yield* now();
     return yield* find_session(tokenHash, timestamp);
   });
@@ -342,7 +352,8 @@ function require_authenticated_record(cookieHeader: string | null) {
       return yield* fail<IdentityFailure>(["unauthenticated"]);
     }
 
-    return record[1];
+    const [, authenticated_record] = record;
+    return authenticated_record;
   });
 }
 
