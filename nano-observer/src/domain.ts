@@ -124,6 +124,7 @@ export function decode_block_observations(value: unknown): EitherValue<NanoNodeF
   }
 
   const observations = new Map<string, BlockObservation>();
+  const issues: FieldIssue[] = [];
 
   for (const [blockHash, block] of Object.entries(value.blocks)) {
     let fields: Record<string, unknown> = {};
@@ -146,12 +147,17 @@ export function decode_block_observations(value: unknown): EitherValue<NanoNodeF
     ).value();
 
     if (!Valid.is(parsed)) {
-      const [, issues] = parsed;
-      return invalid_node_response(issues);
+      const [, block_issues] = parsed;
+      issues.push(...block_issues);
+      continue;
     }
 
     const [, observation] = parsed;
     observations.set(observation.blockHash, observation);
+  }
+
+  if (issues.length > 0) {
+    return invalid_node_response(issues);
   }
 
   return Right(observations);

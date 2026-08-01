@@ -13,6 +13,7 @@ import { observer_cycle_program } from "../src/program.ts";
 const account =
   "nano_1111111111111111111111111111111111111111111111111111hifc8npp";
 const block_hash = "A".repeat(64);
+const other_block_hash = "B".repeat(64);
 
 describe("Nano observer program", () => {
   it("reconciles a confirmed send missed by the WebSocket", async () => {
@@ -140,6 +141,11 @@ describe("Nano reconciliation decoding", () => {
           subtype: "",
           local_timestamp: "yesterday",
         },
+        [other_block_hash]: {
+          confirmed: "unknown",
+          subtype: "send",
+          local_timestamp: "0",
+        },
       },
     }).value();
 
@@ -150,6 +156,8 @@ describe("Nano reconciliation decoding", () => {
       expect(failure.message).toContain(".confirmed");
       expect(failure.message).toContain(".subtype");
       expect(failure.message).toContain(".local_timestamp");
+      expect(failure.message).toContain(block_hash);
+      expect(failure.message).toContain(other_block_hash);
     }
   });
 });
