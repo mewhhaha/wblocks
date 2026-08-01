@@ -1,7 +1,7 @@
 import {
   Effect,
+  has_tag,
   type Operation,
-  type TaggedOperation,
   type Uses,
 } from "@mewhhaha/typeclasses/effects";
 import type { MaybeValue } from "@mewhhaha/typeclasses/maybe";
@@ -124,37 +124,39 @@ export function run_receipt_repository<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
+  if (has_tag(effect[1], "nano.receipts.create_intent")) {
+    const input = effect[1][1] as CreateIntentRecord[1];
+    return run_as_task(effect, () => runtime.create_intent(input.intent), (program) => run_receipt_repository(program, runtime));
+  }
 
-  switch (operation) {
-    case "nano.receipts.create_intent": {
-      const [, input] = effect[1] as CreateIntentRecord;
-      return run_as_task(effect, () => runtime.create_intent(input.intent), (program) => run_receipt_repository(program, runtime));
-    }
-    case "nano.receipts.find_intent": {
-      const [, input] = effect[1] as FindIntent;
-      return run_nullable_as_task(effect, () => runtime.find_intent(input.intentId), (program) => run_receipt_repository(program, runtime));
-    }
-    case "nano.receipts.find_intent_by_account": {
-      const [, input] = effect[1] as FindIntentByAccount;
-      return run_nullable_as_task(effect, () => runtime.find_intent_by_account(input.destinationAccount, input.observedAt), (program) => run_receipt_repository(program, runtime));
-    }
-    case "nano.receipts.find_receipt": {
-      const [, input] = effect[1] as FindReceipt;
-      return run_nullable_as_task(effect, () => runtime.find_receipt(input.intentId), (program) => run_receipt_repository(program, runtime));
-    }
-    case "nano.receipts.list_watches": {
-      const [, input] = effect[1] as ListWatches;
-      return run_as_task(effect, () => runtime.list_watches(input.cursor, input.now), (program) => run_receipt_repository(program, runtime));
-    }
-    case "nano.receipts.has_confirmed_send": {
-      const [, input] = effect[1] as HasConfirmedSend;
-      return run_as_task(effect, () => runtime.has_confirmed_send(input.blockHash), (program) => run_receipt_repository(program, runtime));
-    }
-    case "nano.receipts.commit_transition": {
-      const [, input] = effect[1] as CommitPaymentTransition;
-      return run_as_task(effect, () => runtime.commit_transition(input.transition), (program) => run_receipt_repository(program, runtime));
-    }
+  if (has_tag(effect[1], "nano.receipts.find_intent")) {
+    const input = effect[1][1] as FindIntent[1];
+    return run_nullable_as_task(effect, () => runtime.find_intent(input.intentId), (program) => run_receipt_repository(program, runtime));
+  }
+
+  if (has_tag(effect[1], "nano.receipts.find_intent_by_account")) {
+    const input = effect[1][1] as FindIntentByAccount[1];
+    return run_nullable_as_task(effect, () => runtime.find_intent_by_account(input.destinationAccount, input.observedAt), (program) => run_receipt_repository(program, runtime));
+  }
+
+  if (has_tag(effect[1], "nano.receipts.find_receipt")) {
+    const input = effect[1][1] as FindReceipt[1];
+    return run_nullable_as_task(effect, () => runtime.find_receipt(input.intentId), (program) => run_receipt_repository(program, runtime));
+  }
+
+  if (has_tag(effect[1], "nano.receipts.list_watches")) {
+    const input = effect[1][1] as ListWatches[1];
+    return run_as_task(effect, () => runtime.list_watches(input.cursor, input.now), (program) => run_receipt_repository(program, runtime));
+  }
+
+  if (has_tag(effect[1], "nano.receipts.has_confirmed_send")) {
+    const input = effect[1][1] as HasConfirmedSend[1];
+    return run_as_task(effect, () => runtime.has_confirmed_send(input.blockHash), (program) => run_receipt_repository(program, runtime));
+  }
+
+  if (has_tag(effect[1], "nano.receipts.commit_transition")) {
+    const input = effect[1][1] as CommitPaymentTransition[1];
+    return run_as_task(effect, () => runtime.commit_transition(input.transition), (program) => run_receipt_repository(program, runtime));
   }
 
   return Effect.suspend(

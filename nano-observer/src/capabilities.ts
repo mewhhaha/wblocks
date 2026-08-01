@@ -1,7 +1,7 @@
 import {
   Effect,
+  has_tag,
   type Operation,
-  type TaggedOperation,
   type Uses,
 } from "@mewhhaha/typeclasses/effects";
 import { type AsTask, from_fn } from "@mewhhaha/typeclasses/task";
@@ -158,10 +158,8 @@ export function run_receipt_rpc_capabilities<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
-
-  if (operation === "nano.observer.receipts.list_watches") {
-    const [, input] = effect[1] as ListReceiptWatches;
+  if (has_tag(effect[1], "nano.observer.receipts.list_watches")) {
+    const input = effect[1][1] as ListReceiptWatches[1];
     return run_as_task(
       effect,
       () => runtime.list_receipt_watches(input.cursor),
@@ -183,10 +181,8 @@ export function run_confirmation_queue_capabilities<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
-
-  if (operation === "nano.observer.queue.publish") {
-    const [, input] = effect[1] as PublishConfirmedSend;
+  if (has_tag(effect[1], "nano.observer.queue.publish")) {
+    const input = effect[1][1] as PublishConfirmedSend[1];
     return run_as_task(
       effect,
       () => runtime.publish_confirmed_send(input.send),
@@ -208,31 +204,30 @@ export function run_nano_node_capabilities<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
+  if (has_tag(effect[1], "nano.observer.node.version")) {
+    return run_as_task(
+      effect,
+      () => runtime.get_node_version(),
+      (program) => run_nano_node_capabilities(program, runtime),
+    );
+  }
 
-  switch (operation) {
-    case "nano.observer.node.version":
-      return run_as_task(
-        effect,
-        () => runtime.get_node_version(),
-        (program) => run_nano_node_capabilities(program, runtime),
-      );
-    case "nano.observer.node.receivable": {
-      const [, input] = effect[1] as GetReceivableSends;
-      return run_as_task(
-        effect,
-        () => runtime.get_receivable_sends(input.accounts),
-        (program) => run_nano_node_capabilities(program, runtime),
-      );
-    }
-    case "nano.observer.node.blocks_info": {
-      const [, input] = effect[1] as GetBlockObservations;
-      return run_as_task(
-        effect,
-        () => runtime.get_block_observations(input.hashes),
-        (program) => run_nano_node_capabilities(program, runtime),
-      );
-    }
+  if (has_tag(effect[1], "nano.observer.node.receivable")) {
+    const input = effect[1][1] as GetReceivableSends[1];
+    return run_as_task(
+      effect,
+      () => runtime.get_receivable_sends(input.accounts),
+      (program) => run_nano_node_capabilities(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "nano.observer.node.blocks_info")) {
+    const input = effect[1][1] as GetBlockObservations[1];
+    return run_as_task(
+      effect,
+      () => runtime.get_block_observations(input.hashes),
+      (program) => run_nano_node_capabilities(program, runtime),
+    );
   }
 
   return Effect.suspend(
@@ -249,9 +244,7 @@ export function run_reconciliation_state_capabilities<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
-
-  if (operation === "nano.observer.state.load_cursor") {
+  if (has_tag(effect[1], "nano.observer.state.load_cursor")) {
     return run_as_task(
       effect,
       () => runtime.load_reconciliation_cursor(),
@@ -259,8 +252,8 @@ export function run_reconciliation_state_capabilities<requirements, output>(
     );
   }
 
-  if (operation === "nano.observer.state.store_cursor") {
-    const [, input] = effect[1] as StoreReconciliationCursor;
+  if (has_tag(effect[1], "nano.observer.state.store_cursor")) {
+    const input = effect[1][1] as StoreReconciliationCursor[1];
     return run_as_task(
       effect,
       () => runtime.store_reconciliation_cursor(input.cursor),
@@ -282,10 +275,8 @@ export function run_websocket_capabilities<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
-
-  if (operation === "nano.observer.websocket.sync") {
-    const [, input] = effect[1] as SyncSubscription;
+  if (has_tag(effect[1], "nano.observer.websocket.sync")) {
+    const input = effect[1][1] as SyncSubscription[1];
     return run_as_task(
       effect,
       () => runtime.sync_subscription(input.accounts),
