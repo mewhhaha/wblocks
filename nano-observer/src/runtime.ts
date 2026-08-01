@@ -29,10 +29,12 @@ export function create_observer_runtime(
       const decoded = decode_node_version(response).value();
 
       if (Left.is(decoded)) {
-        throw new Error(decoded[1].message);
+        const [, failure] = decoded;
+        throw new Error(failure.message);
       }
 
-      return decoded[1];
+      const [, version] = decoded;
+      return version;
     },
 
     async get_receivable_sends(accounts) {
@@ -50,10 +52,12 @@ export function create_observer_runtime(
       const decoded = decode_receivable_sends(response).value();
 
       if (Left.is(decoded)) {
-        throw new Error(decoded[1].message);
+        const [, failure] = decoded;
+        throw new Error(failure.message);
       }
 
-      return decoded[1];
+      const [, sends] = decoded;
+      return sends;
     },
 
     async get_block_observations(hashes) {
@@ -70,10 +74,12 @@ export function create_observer_runtime(
       const decoded = decode_block_observations(response).value();
 
       if (Left.is(decoded)) {
-        throw new Error(decoded[1].message);
+        const [, failure] = decoded;
+        throw new Error(failure.message);
       }
 
-      return decoded[1];
+      const [, observations] = decoded;
+      return observations;
     },
 
     load_reconciliation_cursor: durable_object.load_reconciliation_cursor,

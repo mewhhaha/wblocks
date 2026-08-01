@@ -72,15 +72,17 @@ export class NanoNodeObserver extends DurableObject<NanoObserverEnv> {
       emit_observer_audit(execution.audit);
 
       if (Left.is(execution.outcome)) {
-        throw new Error(observer_failure_message(execution.outcome[1]));
+        const [, failure] = execution.outcome;
+        throw new Error(observer_failure_message(failure));
       }
 
+      const [, cycle] = execution.outcome;
       this.ctx.storage.sql.exec(
         `UPDATE observer_state
          SET last_cycle_at = ?, last_error = NULL, node_network = ?
          WHERE singleton = 1`,
         new Date().toISOString(),
-        execution.outcome[1].network,
+        cycle.network,
       );
     } catch (error) {
       const message = error_message(error);
@@ -294,14 +296,17 @@ export class NanoNodeObserver extends DurableObject<NanoObserverEnv> {
     ).value();
 
     if (Left.is(decoded)) {
-      throw new Error(decoded[1].message);
+      const [, failure] = decoded;
+      throw new Error(failure.message);
     }
 
-    if (decoded[1] === null) {
+    const [, confirmation] = decoded;
+
+    if (confirmation === null) {
       return;
     }
 
-    await this.record_websocket_confirmation(decoded[1]);
+    await this.record_websocket_confirmation(confirmation);
   }
 
   private async record_websocket_confirmation(send: ConfirmedNanoSend): Promise<void> {
@@ -309,7 +314,8 @@ export class NanoNodeObserver extends DurableObject<NanoObserverEnv> {
     emit_observer_audit(execution.audit);
 
     if (Left.is(execution.outcome)) {
-      throw new Error(observer_failure_message(execution.outcome[1]));
+      const [, failure] = execution.outcome;
+      throw new Error(observer_failure_message(failure));
     }
 
     this.ctx.storage.sql.exec(

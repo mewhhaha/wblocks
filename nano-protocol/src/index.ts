@@ -121,7 +121,9 @@ export function parse_positive_raw_amount(
     return parsed;
   }
 
-  if (outcome[1] === "0") {
+  const [, amount] = outcome;
+
+  if (amount === "0") {
     return FieldValidation.Invalid([{
       field,
       message: "must be greater than zero",

@@ -28,74 +28,87 @@ export class NanoReceiptsWorker extends WorkerEntrypoint<NanoReceiptsEnv> {
     const request = parsed.value();
 
     if (Invalid.is(request)) {
-      return { status: "invalid_request", issues: request[1] };
+      const [, issues] = request;
+      return { status: "invalid_request", issues };
     }
 
+    const [, valid_request] = request;
     const execution = await execute(
-      create_payment_intent_program(request[1]),
+      create_payment_intent_program(valid_request),
       this.env,
     );
     emit_receipt_audit(execution.audit);
     const outcome = execution.outcome;
 
     if (!Left.is(outcome)) {
-      return outcome[1];
+      const [, result] = outcome;
+      return result;
     }
 
-    if (outcome[1][0] === "invalid_expiration") {
+    const [, failure] = outcome;
+
+    if (failure[0] === "invalid_expiration") {
       return {
         status: "invalid_request",
         issues: [{ field: "expiresAt", message: "must be in the future" }],
       };
     }
 
-    if (outcome[1][0] === "idempotency_conflict") {
+    if (failure[0] === "idempotency_conflict") {
       return { status: "idempotency_conflict" };
     }
 
-    if (outcome[1][0] === "destination_account_in_use") {
+    if (failure[0] === "destination_account_in_use") {
       return { status: "destination_account_in_use" };
     }
 
-    return unexpected_failure(outcome[1]);
+    return unexpected_failure(failure);
   }
 
   async get_payment_intent(intentId: string): Promise<GetPaymentIntentResult> {
     const execution = await execute(get_payment_intent_program(intentId), this.env);
 
     if (Left.is(execution.outcome)) {
-      if (execution.outcome[1][0] === "not_found") {
+      const [, failure] = execution.outcome;
+
+      if (failure[0] === "not_found") {
         return { status: "not_found" };
       }
 
-      return unexpected_failure(execution.outcome[1]);
+      return unexpected_failure(failure);
     }
 
-    return { status: "found", intent: execution.outcome[1] };
+    const [, intent] = execution.outcome;
+    return { status: "found", intent };
   }
 
   async get_payment_receipt(intentId: string): Promise<GetPaymentReceiptResult> {
     const execution = await execute(get_payment_receipt_program(intentId), this.env);
 
     if (Left.is(execution.outcome)) {
-      if (execution.outcome[1][0] === "not_found") {
+      const [, failure] = execution.outcome;
+
+      if (failure[0] === "not_found") {
         return { status: "not_found" };
       }
 
-      return unexpected_failure(execution.outcome[1]);
+      return unexpected_failure(failure);
     }
 
-    return { status: "found", receipt: execution.outcome[1] };
+    const [, receipt] = execution.outcome;
+    return { status: "found", receipt };
   }
 
   async list_payment_watches(cursor: string | null): Promise<PaymentWatchPage> {
     const execution = await execute(list_payment_watches_program(cursor), this.env);
 
     if (Left.is(execution.outcome)) {
-      return unexpected_failure(execution.outcome[1]);
+      const [, failure] = execution.outcome;
+      return unexpected_failure(failure);
     }
 
-    return execution.outcome[1];
+    const [, watches] = execution.outcome;
+    return watches;
   }
 
   override async queue(batch: MessageBatch<unknown>): Promise<void> {
@@ -103,24 +116,28 @@ export class NanoReceiptsWorker extends WorkerEntrypoint<NanoReceiptsEnv> {
       const parsed = parse_confirmed_nano_send(message.body).value();
 
       if (Invalid.is(parsed)) {
+        const [, issues] = parsed;
         console.error(JSON.stringify({
           message: "discarded malformed Nano confirmation",
           messageId: message.id,
-          issues: parsed[1],
+          issues,
         }));
         message.ack();
         continue;
       }
 
+      const [, send] = parsed;
+
       try {
         const execution = await execute(
-          record_confirmed_send_program(parsed[1]),
+          record_confirmed_send_program(send),
           this.env,
         );
         emit_receipt_audit(execution.audit);
 
         if (Left.is(execution.outcome)) {
-          unexpected_failure(execution.outcome[1]);
+          const [, failure] = execution.outcome;
+          unexpected_failure(failure);
         }
 
         message.ack();

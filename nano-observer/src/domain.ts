@@ -146,10 +146,12 @@ export function decode_block_observations(value: unknown): EitherValue<NanoNodeF
     ).value();
 
     if (!Valid.is(parsed)) {
-      return invalid_node_response(parsed[1]);
+      const [, issues] = parsed;
+      return invalid_node_response(issues);
     }
 
-    observations.set(parsed[1].blockHash, parsed[1]);
+    const [, observation] = parsed;
+    observations.set(observation.blockHash, observation);
   }
 
   return Right(observations);
@@ -217,13 +219,15 @@ function decode_confirmed_send(value: unknown): EitherValue<NanoNodeFailure, Con
   const validation = parse_confirmed_nano_send(value).value();
 
   if (!Valid.is(validation)) {
+    const [, issues] = validation;
     return Left({
       code: "invalid_node_response",
-      message: validation[1].map((issue) => `${issue.field}: ${issue.message}`).join(", "),
+      message: issues.map((issue) => `${issue.field}: ${issue.message}`).join(", "),
     });
   }
 
-  return Right(validation[1]);
+  const [, send] = validation;
+  return Right(send);
 }
 
 function parse_confirmation_status(
@@ -299,7 +303,8 @@ function collect_issues(
   const outcome = validation.value();
 
   if (!Valid.is(outcome)) {
-    issues.push(...outcome[1]);
+    const [, validation_issues] = outcome;
+    issues.push(...validation_issues);
   }
 }
 

@@ -110,16 +110,18 @@ export function observer_cycle_program() {
           ).value();
 
           if (Left.is(decoded)) {
+            const [, failure] = decoded;
             return yield* fail<ObserverFailure>([
               "reconciliation_inconsistent",
-              decoded[1].message,
+              failure.message,
             ]);
           }
 
-          yield* publish_confirmed_send(decoded[1]);
+          const [, confirmed_send] = decoded;
+          yield* publish_confirmed_send(confirmed_send);
           yield* observerAudit.tell(observer_audit_output({
             type: "nano.observer_confirmation",
-            blockHash: decoded[1].blockHash,
+            blockHash: confirmed_send.blockHash,
             source: "reconciliation",
           }));
           published += 1;

@@ -112,9 +112,10 @@ export function get_payment_intent_program(intentId: string) {
       return yield* fail<ReceiptFailure>(["not_found"]);
     }
 
+    const [, stored_intent] = intent;
     const timestamp = yield* now();
-    const status = effective_intent_status(intent[1], timestamp);
-    return public_payment_intent({ ...intent[1], status });
+    const status = effective_intent_status(stored_intent, timestamp);
+    return public_payment_intent({ ...stored_intent, status });
   });
 }
 
@@ -127,7 +128,8 @@ export function get_payment_receipt_program(intentId: string) {
       return yield* fail<ReceiptFailure>(["not_found"]);
     }
 
-    return receipt[1] satisfies PaymentReceipt;
+    const [, payment_receipt] = receipt;
+    return payment_receipt satisfies PaymentReceipt;
   });
 }
 
@@ -168,16 +170,18 @@ export function record_confirmed_send_program(send: ConfirmedNanoSend) {
       return result;
     }
 
-    if (intent[1].status === "paid" || intent[1].status === "paid_late") {
+    const [, stored_intent] = intent;
+
+    if (stored_intent.status === "paid" || stored_intent.status === "paid_late") {
       const result: RecordConfirmedSendResult = { status: "completed" };
       return result;
     }
 
-    const transition = apply_confirmed_send(intent[1], send);
+    const transition = apply_confirmed_send(stored_intent, send);
     yield* commit_payment_transition(transition);
     yield* receiptAudit.tell(receipt_audit_output({
       type: "nano.payment_recorded",
-      intentId: intent[1].id,
+      intentId: stored_intent.id,
       blockHash: send.blockHash,
     }));
     const result: RecordConfirmedSendResult = {
