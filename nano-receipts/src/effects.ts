@@ -1,6 +1,10 @@
 import { ArrayT, type AsArray } from "@mewhhaha/typeclasses/array";
 import { reader } from "@mewhhaha/typeclasses/reader";
 import { writer_cell } from "@mewhhaha/typeclasses/writer";
+import {
+  default_intent_ttl_ms,
+  late_payment_watch_ms,
+} from "./domain.ts";
 
 export type ReceiptPolicy = {
   readonly defaultIntentTtlMs: number;
@@ -8,6 +12,11 @@ export type ReceiptPolicy = {
 };
 
 export const receiptPolicy = reader<"nano-receipt-policy", ReceiptPolicy>();
+
+export const defaultReceiptPolicy: ReceiptPolicy = {
+  defaultIntentTtlMs: default_intent_ttl_ms,
+  latePaymentWatchMs: late_payment_watch_ms,
+};
 
 export type ReceiptAuditEvent =
   | { readonly type: "nano.intent_created"; readonly intentId: string }

@@ -4,7 +4,7 @@ import type { ConfirmedNanoSend } from "nano-protocol";
 import type { ObserverHealth } from "./contracts.ts";
 import { decode_websocket_confirmation } from "./domain.ts";
 import { run_observer_program } from "./execution.ts";
-import type { ObserverConfig, ObserverPolicy } from "./effects.ts";
+import type { ObserverConfig } from "./effects.ts";
 import {
   observer_cycle_program,
   websocket_confirmation_program,
@@ -19,10 +19,6 @@ const observer_name = "nano-node-observer";
 const cycle_interval_ms = 60_000;
 const connection_rotation_ms = 10 * 60_000;
 const pending_connection_timeout_ms = 30_000;
-const default_policy: ObserverPolicy = {
-  accountBatchSize: 100,
-  maximumTransfersPerCycle: 1_000,
-};
 
 type ObserverStateRow = {
   reconciliation_cursor: string | null;
@@ -155,7 +151,7 @@ export class NanoNodeObserver extends DurableObject<NanoObserverEnv> {
         const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
         return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
       },
-    }, observer_config(this.env.NANO_NETWORK), default_policy);
+    }, observer_config(this.env.NANO_NETWORK));
   }
 
   private async sync_subscription(accounts: readonly string[]): Promise<void> {

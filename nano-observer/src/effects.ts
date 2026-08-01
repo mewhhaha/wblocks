@@ -15,6 +15,11 @@ export type ObserverPolicy = {
 export const observerConfig = reader<"nano-observer-config", ObserverConfig>();
 export const observerPolicy = reader<"nano-observer-policy", ObserverPolicy>();
 
+export const defaultObserverPolicy: ObserverPolicy = {
+  accountBatchSize: 100,
+  maximumTransfersPerCycle: 1_000,
+};
+
 export type ObserverAuditEvent =
   | { readonly type: "nano.observer_cycle"; readonly accounts: number; readonly transfers: number }
   | { readonly type: "nano.observer_confirmation"; readonly blockHash: string; readonly source: "websocket" | "reconciliation" }

@@ -11,6 +11,7 @@ import {
   type ReceiptRepositoryRuntime,
 } from "./capabilities.ts";
 import {
+  defaultReceiptPolicy,
   receiptAudit,
   type ReceiptAuditEvent,
   receiptPolicy,
@@ -26,7 +27,7 @@ export type ReceiptExecution<result> = {
 export async function run_receipt_program<result>(
   program: EffectValue<ReceiptRequirements, result>,
   runtime: ReceiptRepositoryRuntime & SystemRuntime,
-  policy: ReceiptPolicy,
+  policy: ReceiptPolicy = defaultReceiptPolicy,
 ): Promise<ReceiptExecution<result>> {
   const [outcome, audit] = await Effect.interpret(program)
     .handle((effect) => run_receipt_repository(effect, runtime))

@@ -10,13 +10,8 @@ import type {
   GetPaymentIntentResult,
   GetPaymentReceiptResult,
 } from "./contracts.ts";
-import {
-  default_intent_ttl_ms,
-  late_payment_watch_ms,
-  parse_create_payment_intent,
-} from "./domain.ts";
+import { parse_create_payment_intent } from "./domain.ts";
 import { run_receipt_program } from "./execution.ts";
-import type { ReceiptPolicy } from "./effects.ts";
 import {
   create_payment_intent_program,
   get_payment_intent_program,
@@ -25,11 +20,6 @@ import {
   record_confirmed_send_program,
 } from "./program.ts";
 import { create_receipt_runtime } from "./runtime.ts";
-
-const default_policy: ReceiptPolicy = {
-  defaultIntentTtlMs: default_intent_ttl_ms,
-  latePaymentWatchMs: late_payment_watch_ms,
-};
 
 export class NanoReceiptsWorker extends WorkerEntrypoint<NanoReceiptsEnv> {
   async create_payment_intent(input: unknown): Promise<CreatePaymentIntentResult> {
@@ -172,7 +162,7 @@ function execute<result>(
         byte.toString(16).padStart(2, "0")
       ).join("");
     },
-  }, default_policy);
+  });
 }
 
 function emit_receipt_audit(events: readonly unknown[]): void {

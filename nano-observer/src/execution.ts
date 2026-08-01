@@ -15,6 +15,7 @@ import {
   type ObserverRuntime,
 } from "./capabilities.ts";
 import {
+  defaultObserverPolicy,
   observerAudit,
   type ObserverAuditEvent,
   observerConfig,
@@ -33,7 +34,7 @@ export async function run_observer_program<result>(
   program: EffectValue<ObserverRequirements, result>,
   runtime: ObserverRuntime & SystemRuntime,
   config: ObserverConfig,
-  policy: ObserverPolicy,
+  policy: ObserverPolicy = defaultObserverPolicy,
 ): Promise<ObserverExecution<result>> {
   const [outcome, audit] = await Effect.interpret(program)
     .handle((effect) => run_receipt_rpc_capabilities(effect, runtime))
