@@ -1,7 +1,7 @@
 import {
   Effect,
+  has_tag,
   type Operation,
-  type TaggedOperation,
   type Uses,
 } from "@mewhhaha/typeclasses/effects";
 import type { MaybeValue } from "@mewhhaha/typeclasses/maybe";
@@ -279,38 +279,34 @@ export function run_email_rate_limits<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
+  if (has_tag(effect[1], "email.rate_limit.check_edge")) {
+    const input = effect[1][1] as CheckEmailEdgeLimits[1];
+    const decision = Applicative.lift(
+      (emailAllowed, globalAllowed): EmailLimitDecision => ({
+        emailAllowed,
+        globalAllowed,
+      }),
+      from_fn(() => runtime.limit_email_address(input.emailHash)),
+      from_fn(() => runtime.limit_email_global()),
+    );
+    return Effect.bind(
+      Effect.lift(decision),
+      (value) => run_email_rate_limits(effect[2](value), runtime),
+    );
+  }
 
-  switch (operation) {
-    case "email.rate_limit.check_edge": {
-      const [, input] = effect[1] as CheckEmailEdgeLimits;
-      const decision = Applicative.lift(
-        (emailAllowed, globalAllowed): EmailLimitDecision => ({
-          emailAllowed,
-          globalAllowed,
-        }),
-        from_fn(() => runtime.limit_email_address(input.emailHash)),
-        from_fn(() => runtime.limit_email_global()),
-      );
-      return Effect.bind(
-        Effect.lift(decision),
-        (value) => run_email_rate_limits(effect[2](value), runtime),
-      );
-    }
-    case "email.rate_limit.check_authoritative": {
-      const [, input] = effect[1] as CheckAuthoritativeEmailLimit;
-      return run_as_task(
-        effect,
-        () =>
-          runtime.limit_email_authoritative(
-            input.emailHash,
-            input.now,
-            input.addressLimit,
-            input.globalLimit,
-          ),
-        (program) => run_email_rate_limits(program, runtime),
-      );
-    }
+  if (has_tag(effect[1], "email.rate_limit.check_authoritative")) {
+    const input = effect[1][1] as CheckAuthoritativeEmailLimit[1];
+    return run_as_task(
+      effect,
+      () => runtime.limit_email_authoritative(
+        input.emailHash,
+        input.now,
+        input.addressLimit,
+        input.globalLimit,
+      ),
+      (program) => run_email_rate_limits(program, runtime),
+    );
   }
 
   return Effect.suspend(
@@ -330,22 +326,17 @@ export function run_email_delivery<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
-
-  switch (operation) {
-    case "email.delivery.send_magic_link": {
-      const [, input] = effect[1] as SendMagicLink;
-      return run_as_task(
-        effect,
-        () =>
-          runtime.send_magic_link(
-            input.email,
-            input.url,
-            input.expiresInMs,
-          ),
-        (program) => run_email_delivery(program, runtime),
-      );
-    }
+  if (has_tag(effect[1], "email.delivery.send_magic_link")) {
+    const input = effect[1][1] as SendMagicLink[1];
+    return run_as_task(
+      effect,
+      () => runtime.send_magic_link(
+        input.email,
+        input.url,
+        input.expiresInMs,
+      ),
+      (program) => run_email_delivery(program, runtime),
+    );
   }
 
   return Effect.suspend(
@@ -372,54 +363,53 @@ export function run_email_repository<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
+  if (has_tag(effect[1], "email.repository.store_magic_link")) {
+    const input = effect[1][1] as StoreMagicLink[1];
+    return run_as_task(
+      effect,
+      () => runtime.store_magic_link(input.magicLink),
+      (program) => run_email_repository(program, runtime),
+    );
+  }
 
-  switch (operation) {
-    case "email.repository.store_magic_link": {
-      const [, input] = effect[1] as StoreMagicLink;
-      return run_as_task(
-        effect,
-        () => runtime.store_magic_link(input.magicLink),
-        (program) => run_email_repository(program, runtime),
-      );
-    }
-    case "email.repository.delete_magic_link": {
-      const [, input] = effect[1] as DeleteMagicLink;
-      return run_as_task(
-        effect,
-        () => runtime.delete_magic_link(input.id),
-        (program) => run_email_repository(program, runtime),
-      );
-    }
-    case "email.repository.consume_magic_link": {
-      const [, input] = effect[1] as ConsumeMagicLink;
-      return run_nullable_as_task(
-        effect,
-        () => runtime.consume_magic_link(input.codeHash, input.now),
-        (program) => run_email_repository(program, runtime),
-      );
-    }
-    case "email.repository.consume_other_magic_links": {
-      const [, input] = effect[1] as ConsumeOtherMagicLinks;
-      return run_as_task(
-        effect,
-        () =>
-          runtime.consume_other_magic_links(
-            input.email,
-            input.exceptId,
-            input.now,
-          ),
-        (program) => run_email_repository(program, runtime),
-      );
-    }
-    case "email.repository.purge_expired": {
-      const [, input] = effect[1] as PurgeExpired;
-      return run_as_task(
-        effect,
-        () => runtime.purge_expired(input.now),
-        (program) => run_email_repository(program, runtime),
-      );
-    }
+  if (has_tag(effect[1], "email.repository.delete_magic_link")) {
+    const input = effect[1][1] as DeleteMagicLink[1];
+    return run_as_task(
+      effect,
+      () => runtime.delete_magic_link(input.id),
+      (program) => run_email_repository(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "email.repository.consume_magic_link")) {
+    const input = effect[1][1] as ConsumeMagicLink[1];
+    return run_nullable_as_task(
+      effect,
+      () => runtime.consume_magic_link(input.codeHash, input.now),
+      (program) => run_email_repository(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "email.repository.consume_other_magic_links")) {
+    const input = effect[1][1] as ConsumeOtherMagicLinks[1];
+    return run_as_task(
+      effect,
+      () => runtime.consume_other_magic_links(
+        input.email,
+        input.exceptId,
+        input.now,
+      ),
+      (program) => run_email_repository(program, runtime),
+    );
+  }
+
+  if (has_tag(effect[1], "email.repository.purge_expired")) {
+    const input = effect[1][1] as PurgeExpired[1];
+    return run_as_task(
+      effect,
+      () => runtime.purge_expired(input.now),
+      (program) => run_email_repository(program, runtime),
+    );
   }
 
   return Effect.suspend(
@@ -439,17 +429,13 @@ export function run_email_identity<requirements, output>(
     return Effect.pure(effect[1]);
   }
 
-  const [operation] = effect[1] as TaggedOperation;
-
-  switch (operation) {
-    case "email.identity.complete_authentication": {
-      const [, input] = effect[1] as CompleteEmailAuthentication;
-      return run_as_task(
-        effect,
-        () => runtime.complete_email_authentication(input.email),
-        (program) => run_email_identity(program, runtime),
-      );
-    }
+  if (has_tag(effect[1], "email.identity.complete_authentication")) {
+    const input = effect[1][1] as CompleteEmailAuthentication[1];
+    return run_as_task(
+      effect,
+      () => runtime.complete_email_authentication(input.email),
+      (program) => run_email_identity(program, runtime),
+    );
   }
 
   return Effect.suspend(
