@@ -7,7 +7,11 @@ import { run_task } from "@mewhhaha/typeclasses/task";
 import { run_writer } from "@mewhhaha/typeclasses/writer";
 import { run_system_capabilities, type SystemRuntime } from "typeclasses/system";
 import {
-  run_observer_capabilities,
+  run_confirmation_queue_capabilities,
+  run_nano_node_capabilities,
+  run_receipt_rpc_capabilities,
+  run_reconciliation_state_capabilities,
+  run_websocket_capabilities,
   type ObserverRuntime,
 } from "./capabilities.ts";
 import {
@@ -32,7 +36,11 @@ export async function run_observer_program<result>(
   policy: ObserverPolicy,
 ): Promise<ObserverExecution<result>> {
   const [outcome, audit] = await Effect.interpret(program)
-    .handle((effect) => run_observer_capabilities(effect, runtime))
+    .handle((effect) => run_receipt_rpc_capabilities(effect, runtime))
+    .handle((effect) => run_confirmation_queue_capabilities(effect, runtime))
+    .handle((effect) => run_nano_node_capabilities(effect, runtime))
+    .handle((effect) => run_reconciliation_state_capabilities(effect, runtime))
+    .handle((effect) => run_websocket_capabilities(effect, runtime))
     .handle((effect) => run_system_capabilities(effect, runtime))
     .handle((effect) => run_reader(observerConfig, effect, config))
     .handle((effect) => run_reader(observerPolicy, effect, policy))
