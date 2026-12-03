@@ -12,6 +12,7 @@ import type {
   RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import {
+  COSEALG,
   isoBase64URL,
   isoCBOR,
 } from "@simplewebauthn/server/helpers";
@@ -257,7 +258,7 @@ describe("email authentication flow", () => {
 });
 
 describe("passkey authentication flow", () => {
-  it("registers a real WebAuthn credential and uses it for passwordless login", async () => {
+  it.each(["ES256", "ML-DSA-44"] as const)("registers and signs in with a %s passkey", async (algorithm) => {
     const email_session = await issue_email_session("grace@example.com");
     const registration_options_response = await passkey_worker().fetch(
       `${origin}/api/auth/passkeys/registration/options`,
@@ -271,6 +272,7 @@ describe("passkey authentication flow", () => {
     );
     const virtual_passkey = await create_virtual_passkey(
       registration_options.challenge,
+      algorithm,
     );
     const registration_response = await passkey_worker().fetch(
       `${origin}/api/auth/passkeys/registration/verify`,
@@ -573,6 +575,7 @@ function is_record(value: unknown): value is Readonly<Record<string, unknown>> {
 type VirtualPasskey = {
   readonly credential_id: string;
   readonly key_pair: CryptoKeyPair;
+  readonly algorithm: "ES256" | "ML-DSA-44";
   readonly registration: RegistrationResponseJSON;
 };
 
@@ -580,12 +583,16 @@ type CborValue = Parameters<typeof isoCBOR.encode>[0];
 
 async function create_virtual_passkey(
   challenge: string,
+  algorithm: VirtualPasskey["algorithm"],
 ): Promise<VirtualPasskey> {
+  const key_algorithm = { name: "ECDSA", namedCurve: "P-256" };
+  let format: "raw" | "raw-public" = "raw";
+  if (algorithm === "ML-DSA-44") {
+    key_algorithm.name = algorithm;
+    format = "raw-public";
+  }
   const generated_key = await crypto.subtle.generateKey(
-    {
-      name: "ECDSA",
-      namedCurve: "P-256",
-    },
+    key_algorithm,
     true,
     ["sign", "verify"],
   );
@@ -595,7 +602,7 @@ async function create_virtual_passkey(
 
   const key_pair = generated_key;
   const exported_public_key = await crypto.subtle.exportKey(
-    "raw",
+    format,
     key_pair.publicKey,
   );
   if (!(exported_public_key instanceof ArrayBuffer)) {
@@ -610,11 +617,17 @@ async function create_virtual_passkey(
   ));
   const credential_id = isoBase64URL.fromBuffer(credential_id_bytes);
   const public_key = new Map<string | number, CborValue>();
-  public_key.set(1, 2);
-  public_key.set(3, -7);
-  public_key.set(-1, 1);
-  public_key.set(-2, raw_public_key.slice(1, 33));
-  public_key.set(-3, raw_public_key.slice(33, 65));
+  if (algorithm === "ML-DSA-44") {
+    public_key.set(1, 7);
+    public_key.set(3, COSEALG.ML_DSA_44);
+    public_key.set(-1, raw_public_key);
+  } else {
+    public_key.set(1, 2);
+    public_key.set(3, -7);
+    public_key.set(-1, 1);
+    public_key.set(-2, raw_public_key.slice(1, 33));
+    public_key.set(-3, raw_public_key.slice(33, 65));
+  }
 
   const rp_id_hash = new Uint8Array(
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rp_id)),
@@ -637,6 +650,7 @@ async function create_virtual_passkey(
   return {
     credential_id,
     key_pair,
+    algorithm,
     registration: {
       id: credential_id,
       rawId: credential_id,
@@ -671,24 +685,27 @@ async function create_authentication_response(
   const client_hash = new Uint8Array(
     await crypto.subtle.digest("SHA-256", client_bytes),
   );
+  const algorithm = { name: "ECDSA", hash: "SHA-256" };
+  if (passkey.algorithm === "ML-DSA-44") {
+    algorithm.name = passkey.algorithm;
+  }
   const signature = await crypto.subtle.sign(
-    {
-      name: "ECDSA",
-      hash: "SHA-256",
-    },
+    algorithm,
     passkey.key_pair.privateKey,
     concat_bytes(authenticator_bytes, client_hash),
   );
 
+  let signature_bytes = new Uint8Array(signature);
+  if (passkey.algorithm === "ES256") {
+    signature_bytes = owned_bytes(der_ecdsa_signature(signature_bytes));
+  }
   return {
     id: passkey.credential_id,
     rawId: passkey.credential_id,
     response: {
       authenticatorData: isoBase64URL.fromBuffer(authenticator_bytes),
       clientDataJSON: isoBase64URL.fromBuffer(client_bytes),
-      signature: isoBase64URL.fromBuffer(
-        der_ecdsa_signature(new Uint8Array(signature)),
-      ),
+      signature: isoBase64URL.fromBuffer(signature_bytes),
     },
     type: "public-key",
     clientExtensionResults: {},

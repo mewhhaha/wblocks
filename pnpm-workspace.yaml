@@ -7,3 +7,6 @@ packages:
   - email-auth
   - passkey-auth
   - examples/*
+
+overrides:
+  workerd: 1.20261119.1

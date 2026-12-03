@@ -106,6 +106,11 @@ therefore requires a recently email-authenticated session.
 These blocks do not implement application authorization, organization
 membership, profile fields, or deletion of application-owned records.
 
+The passkey Worker prefers ML-DSA-44 for new credentials when the authenticator
+supports it. Existing passkeys continue to authenticate with their original
+algorithm. Preserve the `webcrypto_modern_algorithms` compatibility flag when
+copying the passkey Worker configuration.
+
 ## 1. Copy and install the Workers
 
 Copy `identity`, `email-auth`, `passkey-auth`, and `typeclasses` into the
