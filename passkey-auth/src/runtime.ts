@@ -294,17 +294,11 @@ export function create_passkey_runtime(
         }
 
         const registration = verification.registrationInfo;
-        let transports = registration.credential.transports;
-
-        if (transports === undefined) {
-          transports = [];
-        }
-
         return {
           id: registration.credential.id,
           publicKey: registration.credential.publicKey,
           counter: registration.credential.counter,
-          transports,
+          transports: registration.credential.transports?.filter(is_authenticator_transport) || [],
           deviceType: registration.credentialDeviceType,
           backedUp: registration.credentialBackedUp,
         };

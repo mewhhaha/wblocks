@@ -1,6 +1,4 @@
-import type {
-  AuthenticatorTransportFuture,
-} from "@simplewebauthn/server";
+import type { AuthenticatorTransport } from "@simplewebauthn/server";
 
 export const CEREMONY_TTL_MS = 5 * 60 * 1_000;
 
@@ -22,7 +20,7 @@ export type PasskeyRecord = {
   readonly name: string;
   readonly publicKey: Uint8Array<ArrayBuffer>;
   readonly counter: number;
-  readonly transports: readonly AuthenticatorTransportFuture[];
+  readonly transports: readonly AuthenticatorTransport[];
   readonly deviceType: "singleDevice" | "multiDevice";
   readonly backedUp: boolean;
   readonly createdAt: number;
@@ -32,7 +30,7 @@ export type PasskeyRecord = {
 export type Passkey = {
   readonly id: string;
   readonly name: string;
-  readonly transports: readonly AuthenticatorTransportFuture[];
+  readonly transports: readonly AuthenticatorTransport[];
   readonly deviceType: "singleDevice" | "multiDevice";
   readonly backedUp: boolean;
   readonly createdAt: string;
